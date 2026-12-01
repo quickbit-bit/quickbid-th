@@ -1,0 +1,311 @@
+<!doctype html>
+<html lang="th"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>QuickBid</title>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Thai:wght@400;600;700&display=swap" rel="stylesheet">
+<script src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
+<style>
+:root{--bg:#F4F6F9;--card:#fff;--ink:#12263F;--mut:#4A5A6C;--line:#C9D3DE;--navy:#12263F;--navyink:#fff;--hl:#FDF3DC;--ok:#CFEFD8;--bad:#F8C9C4;--chip:#FDE7B8}
+@media (prefers-color-scheme:dark){:root{--bg:#0E1722;--card:#17222F;--ink:#E8EDF3;--mut:#A9B6C4;--line:#34465A;--navy:#E8EDF3;--navyink:#12263F;--hl:#3A2F14;--ok:#1E4630;--bad:#5A2A26;--chip:#4A3A12}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Noto Sans Thai",sans-serif;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
+header{background:#12263F;color:#fff;padding:14px 16px;font-weight:700;font-size:19px;display:flex;justify-content:space-between;align-items:center}
+header small{font-weight:400;font-size:12px;opacity:.85}
+main{max-width:520px;margin:0 auto;padding:12px 14px 90px}
+nav{position:fixed;left:0;right:0;bottom:0;display:flex;background:var(--card);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
+nav button{flex:1;padding:12px 2px;border:0;background:none;color:var(--mut);font:600 13px "Noto Sans Thai",sans-serif;min-height:52px}
+nav .on{color:var(--ink);box-shadow:inset 0 3px 0 #F59E0B}
+.c{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px;margin:12px 0}.hl{background:var(--hl);border-color:#F59E0B}
+.m{font-size:13px;color:var(--mut)}h2{font-size:18px;margin:6px 0}label{display:block;font-weight:600;font-size:14px;margin:10px 0 4px}
+input,select,textarea{width:100%;padding:12px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink);font:16px "Noto Sans Thai",sans-serif;min-height:44px}
+input[type=checkbox]{width:auto;min-height:0}.row{display:flex;gap:8px;align-items:center}.r{display:flex;justify-content:space-between;gap:8px;padding:3px 0}
+.btn{width:100%;margin-top:10px;padding:13px;border:0;border-radius:12px;background:#F59E0B;color:#12263F;font:700 16px "Noto Sans Thai",sans-serif;min-height:48px}
+.b2{padding:10px 12px;border:1px solid var(--navy);border-radius:10px;background:transparent;color:var(--ink);font:600 14px "Noto Sans Thai",sans-serif;min-height:44px;margin:8px 8px 0 0}
+.bd{font-size:12px;font-weight:600;padding:2px 8px;border-radius:6px;background:var(--chip);display:inline-block}.ok{background:var(--ok)}.no{background:var(--bad)}.big{font-size:21px;font-weight:700}
+.qr{min-height:120px;border-radius:10px;background:var(--line);display:flex;align-items:center;justify-content:center;text-align:center;color:var(--mut);font-size:13px;margin:8px 0;padding:8px;word-break:break-all}
+.qbh{background:#12263F;color:#fff;border-radius:12px 12px 0 0;padding:16px;display:flex;gap:12px;align-items:center}.logo{width:44px;height:44px;border-radius:12px;background:#F59E0B;color:#12263F;font:700 26px "Noto Sans Thai",sans-serif;display:flex;align-items:center;justify-content:center}
+.qbh b{font-size:20px}.qbh small{display:block;opacity:.85}.qrbox{background:#fff;border:3px solid #F59E0B;border-radius:14px;padding:12px;margin:12px auto;max-width:300px}.amt{font-size:34px;font-weight:700;text-align:center}.stp{display:flex;gap:10px;padding:5px 0}.stp b{flex:0 0 26px;height:26px;border-radius:13px;background:#F59E0B;color:#12263F;text-align:center;line-height:26px;font-size:14px}
+#toast{position:fixed;left:12px;right:12px;bottom:76px;background:#12263F;color:#fff;padding:12px;border-radius:10px;display:none;z-index:9}
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid #2F6FEB;outline-offset:2px}
+</style></head><body>
+<header><span>QuickBid</span><small id="who"></small></header>
+<main id="app"><div class="c m">กำลังโหลด…</div></main>
+<nav id="nav" aria-label="เมนูหลัก"></nav><div id="toast" role="status"></div>
+<script>
+// ===== ตั้งค่า =====
+const CFG = { API: 'https://quickbid-api.quickbid-th.workers.dev/', LIFF_ID: '2012899290-BOwLoGLk' }; // LIFF_ID ว่าง = โหมดทดสอบ (ใช้ได้เมื่อ backend ตั้ง DEV_AUTH=1)
+// ==================
+// qr.js: minimal dependency-free QR Code generator (byte mode, error correction level M, versions 1-10)
+const QR = (() => {
+  const BLK = { 1: [10, 1, 16, 0, 0], 2: [16, 1, 28, 0, 0], 3: [26, 1, 44, 0, 0], 4: [18, 2, 32, 0, 0], 5: [24, 2, 43, 0, 0], 6: [16, 4, 27, 0, 0], 7: [18, 4, 31, 0, 0], 8: [22, 2, 38, 2, 39], 9: [22, 3, 36, 2, 37], 10: [26, 4, 43, 1, 44] };
+  const ALIGN = { 1: [], 2: [6, 18], 3: [6, 22], 4: [6, 26], 5: [6, 30], 6: [6, 34], 7: [6, 22, 38], 8: [6, 24, 42], 9: [6, 26, 46], 10: [6, 28, 50] };
+  const gmul = (x, y) => { let z = 0; for (let i = 7; i >= 0; i--) { z = (z << 1) ^ ((z >>> 7) * 0x11D); z ^= ((y >>> i) & 1) * x; } return z; };
+  const gen = (deg) => { const r = new Array(deg).fill(0); r[deg - 1] = 1; let root = 1; for (let i = 0; i < deg; i++) { for (let j = 0; j < deg; j++) { r[j] = gmul(r[j], root); if (j + 1 < deg) r[j] ^= r[j + 1]; } root = gmul(root, 2); } return r; };
+  const rem = (data, deg) => { const g = gen(deg), r = new Array(deg).fill(0); for (const b of data) { const f = b ^ r.shift(); r.push(0); for (let i = 0; i < deg; i++) r[i] ^= gmul(g[i], f); } return r; };
+  const MASKS = [(x, y) => (x + y) % 2 === 0, (x, y) => y % 2 === 0, (x, y) => x % 3 === 0, (x, y) => (x + y) % 3 === 0, (x, y) => (Math.floor(x / 3) + Math.floor(y / 2)) % 2 === 0, (x, y) => ((x * y) % 2) + ((x * y) % 3) === 0, (x, y) => (((x * y) % 2) + ((x * y) % 3)) % 2 === 0, (x, y) => (((x + y) % 2) + ((x * y) % 3)) % 2 === 0];
+  const P1 = [1, 0, 1, 1, 1, 0, 1, 0, 0, 0, 0], P2 = [0, 0, 0, 0, 1, 0, 1, 1, 1, 0, 1];
+  function matrix(text, forceMask) {
+    const bytes = [...new TextEncoder().encode(text)];
+    let v = 1;
+    for (; v <= 10; v++) { const [, n1, d1, n2, d2] = BLK[v]; if (4 + (v < 10 ? 8 : 16) + 8 * bytes.length <= 8 * (n1 * d1 + n2 * d2)) break; }
+    if (v > 10) throw new Error('qr_too_long');
+    const [ecLen, n1, d1, n2, d2] = BLK[v], cap = n1 * d1 + n2 * d2, bits = [];
+    const put = (val, n) => { for (let i = n - 1; i >= 0; i--) bits.push((val >>> i) & 1); };
+    put(4, 4); put(bytes.length, v < 10 ? 8 : 16); bytes.forEach((b) => put(b, 8));
+    put(0, Math.min(4, cap * 8 - bits.length)); while (bits.length % 8) bits.push(0);
+    const cw = []; for (let i = 0; i < bits.length; i += 8) cw.push(parseInt(bits.slice(i, i + 8).join(''), 2));
+    for (let p = 0xEC; cw.length < cap; p ^= 0xEC ^ 0x11) cw.push(p);
+    const blocks = []; let o = 0;
+    for (let i = 0; i < n1 + n2; i++) { const d = i < n1 ? d1 : d2, data = cw.slice(o, o + d); o += d; blocks.push({ data, ec: rem(data, ecLen) }); }
+    const out = [];
+    for (let i = 0; i < Math.max(d1, d2); i++) for (const b of blocks) if (i < b.data.length) out.push(b.data[i]);
+    for (let i = 0; i < ecLen; i++) for (const b of blocks) out.push(b.ec[i]);
+    const size = 17 + 4 * v, mk = () => Array.from({ length: size }, () => new Array(size).fill(false));
+    const m = mk(), fn = mk(), set = (x, y, d) => { m[y][x] = d; fn[y][x] = true; };
+    for (let i = 0; i < size; i++) { set(6, i, i % 2 === 0); set(i, 6, i % 2 === 0); }
+    for (const [cx, cy] of [[3, 3], [size - 4, 3], [3, size - 4]]) for (let dy = -4; dy <= 4; dy++) for (let dx = -4; dx <= 4; dx++) { const x = cx + dx, y = cy + dy; if (x >= 0 && x < size && y >= 0 && y < size) set(x, y, Math.max(Math.abs(dx), Math.abs(dy)) !== 2 && Math.max(Math.abs(dx), Math.abs(dy)) !== 4); }
+    const al = ALIGN[v];
+    for (const i of al) for (const j of al) { if ((i === al[0] && j === al[0]) || (i === al[0] && j === al[al.length - 1]) || (i === al[al.length - 1] && j === al[0])) continue; for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) set(i + dx, j + dy, Math.max(Math.abs(dx), Math.abs(dy)) !== 1); }
+    const bit = (x, i) => ((x >>> i) & 1) !== 0;
+    const drawFormat = (put2, mask) => {
+      const data = mask; let r = data; for (let i = 0; i < 10; i++) r = (r << 1) ^ ((r >>> 9) * 0x537);
+      const b = ((data << 10) | r) ^ 0x5412;
+      for (let i = 0; i <= 5; i++) put2(8, i, bit(b, i)); put2(8, 7, bit(b, 6)); put2(8, 8, bit(b, 7)); put2(7, 8, bit(b, 8)); for (let i = 9; i < 15; i++) put2(14 - i, 8, bit(b, i));
+      for (let i = 0; i < 8; i++) put2(size - 1 - i, 8, bit(b, i)); for (let i = 8; i < 15; i++) put2(8, size - 15 + i, bit(b, i)); put2(8, size - 8, true);
+    };
+    drawFormat(set, 0);
+    if (v >= 7) { let r = v; for (let i = 0; i < 12; i++) r = (r << 1) ^ ((r >>> 11) * 0x1F25); const b = (v << 12) | r; for (let i = 0; i < 18; i++) { const a = size - 11 + (i % 3), c = Math.floor(i / 3); set(a, c, bit(b, i)); set(c, a, bit(b, i)); } }
+    let k = 0;
+    for (let right = size - 1; right >= 1; right -= 2) { if (right === 6) right = 5; for (let vert = 0; vert < size; vert++) for (let j = 0; j < 2; j++) { const x = right - j, up = ((right + 1) & 2) === 0, y = up ? size - 1 - vert : vert; if (!fn[y][x] && k < out.length * 8) { m[y][x] = bit(out[k >>> 3], 7 - (k & 7)); k++; } } }
+    const penalty = (t) => {
+      let p = 0, dark = 0;
+      for (let a = 0; a < 2; a++) for (let i = 0; i < size; i++) { let run = 1; for (let j = 1; j < size; j++) { const c = a ? t[j][i] : t[i][j], pc = a ? t[j - 1][i] : t[i][j - 1]; if (c === pc) { run++; if (run === 5) p += 3; else if (run > 5) p++; } else run = 1; } }
+      for (let y = 0; y < size - 1; y++) for (let x = 0; x < size - 1; x++) if (t[y][x] === t[y][x + 1] && t[y][x] === t[y + 1][x] && t[y][x] === t[y + 1][x + 1]) p += 3;
+      for (let a = 0; a < 2; a++) for (let i = 0; i < size; i++) for (let j = 0; j + 11 <= size; j++) { let m1 = true, m2 = true; for (let q = 0; q < 11; q++) { const c = (a ? t[j + q][i] : t[i][j + q]) ? 1 : 0; if (c !== P1[q]) m1 = false; if (c !== P2[q]) m2 = false; } if (m1) p += 40; if (m2) p += 40; }
+      for (const r of t) for (const c of r) if (c) dark++;
+      return p + (Math.ceil(Math.abs(dark * 20 - size * size * 10) / (size * size)) - 1) * 10;
+    };
+    let best = null, bestP = Infinity;
+    for (let mask = 0; mask < 8; mask++) {
+      if (forceMask != null && mask !== forceMask) continue;
+      const t = m.map((r) => r.slice());
+      for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) if (!fn[y][x] && MASKS[mask](x, y)) t[y][x] = !t[y][x];
+      drawFormat((x, y, d) => { t[y][x] = d; }, mask);
+      const pn = penalty(t); if (pn < bestP) { bestP = pn; best = t; }
+    }
+    return best;
+  }
+  function svg(text, o = {}) {
+    const m = matrix(text), n = m.length, q = o.quiet ?? 4, s = n + 2 * q; let d = '';
+    for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) if (m[y][x]) d += `M${x + q},${y + q}h1v1h-1z`;
+    return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${s} ${s}" role="img" aria-label="QR Code" style="width:100%;height:auto;max-width:${o.max || 260}px" shape-rendering="crispEdges"><rect width="${s}" height="${s}" fill="#fff"/><path d="${d}" fill="#000"/></svg>`;
+  }
+  return { matrix, svg };
+})();
+const $ = (s) => document.querySelector(s);
+const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const L = {
+  cargo: { fruit_veg: 'ผักผลไม้', furniture: 'เฟอร์นิเจอร์', metal: 'โลหะ', construction: 'วัสดุก่อสร้าง', other: 'อื่นๆ' },
+  veh: { pickup: 'กระบะ', truck6: '6 ล้อ', truck10: '10 ล้อ' }, body: { open: 'คอก', box: 'ตู้ทึบ' },
+  st: { open: 'เปิดประมูล', closed: 'ปิดประมูล รอเลือก', awarded: 'รอชำระค่าจองงาน', in_progress: 'กำลังขนส่ง', done: 'เสร็จสิ้น', cancelled: 'ยกเลิก' },
+  doc: { id_card: 'บัตรประชาชน', selfie: 'เซลฟี่ถือบัตร', license: 'ใบขับขี่', registration: 'เล่มทะเบียนรถ', vehicle_photo: 'รูปรถ (เห็นทะเบียน)', insurance: 'ประกันสินค้า (ไม่บังคับ)' },
+  ds: { pending: 'รอตรวจ', approved: 'ผ่าน', rejected: 'ต้องแก้ไข', expired: 'หมดอายุ' },
+};
+const WEIGHTS = [[0, 500, 'ไม่ถึง 500 กก.'], [500, 1000, '0.5–1 ตัน'], [1000, 3000, '1–3 ตัน'], [3000, 6000, '3–6 ตัน'], [6000, 10000, '6–10 ตัน'], [10000, 15000, 'เกิน 10 ตัน']];
+const ERR = { not_verified: 'ต้องยืนยันตัวตนให้ครบก่อน (แท็บยืนยันตัวตน)', vehicle_too_small: 'รถคันนี้บรรทุกไม่ถึงน้ำหนักงาน', edit_limit: 'แก้ราคาครบ 2 ครั้งแล้ว', auction_closed: 'ปิดประมูลแล้ว', not_closed: 'ยังเปิดประมูลอยู่', bad_vehicle: 'เลือกรถที่ผ่านการยืนยัน', vehicle_type_not_allowed: 'งานนี้ไม่รับรถประเภทนี้', body_type_not_allowed: 'งานนี้ต้องการตัวถังอีกแบบ', already_reviewed: 'รีวิวไปแล้ว', missing_fields: 'กรอกข้อมูลให้ครบ', bad_times: 'เวลาปิดประมูลต้องอยู่ก่อนเวลารับของ', reason_required: 'ใส่เหตุผล', too_large: 'ไฟล์ใหญ่เกิน 5 MB', bad_file_type: 'รับเฉพาะรูปหรือ PDF', forbidden: 'ไม่มีสิทธิ์', failed: 'เชื่อมต่อเซิร์ฟเวอร์ไม่ได้' };
+let TOKEN, ME, CONF = { fee_rate: 0.03, min_fee: 0, pay_name: '' }, tab, EXP = {}, PAYID;
+const fee = (p) => Math.max(Math.round(p * CONF.fee_rate), CONF.min_fee), baht = (n) => '฿' + Number(n).toLocaleString('th-TH');
+const fmt = (d) => new Date(d).toLocaleString('th-TH', { dateStyle: 'medium', timeStyle: 'short' });
+function toast(m) { const t = $('#toast'); t.textContent = m; t.style.display = 'block'; clearTimeout(toast.t); toast.t = setTimeout(() => (t.style.display = 'none'), 3500); }
+async function api(path, o = {}) {
+  const h = { authorization: 'Bearer ' + TOKEN }; if (o.json) h['content-type'] = 'application/json'; if (o.type) h['content-type'] = o.type;
+  let r; try { r = await fetch(CFG.API + path, { method: o.method || (o.json || o.raw ? (o.raw ? 'PUT' : 'POST') : 'GET'), headers: h, body: o.json ? JSON.stringify(o.json) : o.raw }); } catch { throw new Error('failed'); }
+  const d = (r.headers.get('content-type') || '').includes('json') ? await r.json() : await r.blob();
+  if (!r.ok) throw new Error(d.error || 'failed'); return d;
+}
+const act = async (f) => { try { await f(); } catch (e) { toast(ERR[e.message] || e.message); } };
+const badge = (t, k = '') => `<span class="bd ${k}">${esc(t)}</span>`;
+const route = (j) => `${esc(j.origin_province)}${j.origin_district ? ' ' + esc(j.origin_district) : ''} → ${esc(j.dest_province)}${j.dest_district ? ' ' + esc(j.dest_district) : ''}`;
+
+// ----- ล็อกอิน -----
+async function boot() {
+  if (CFG.LIFF_ID && typeof liff !== 'undefined') { await liff.init({ liffId: CFG.LIFF_ID }); if (!liff.isLoggedIn()) return liff.login(); TOKEN = liff.getIDToken(); }
+  else { let n = localStorage.getItem('qb_dev') || prompt('โหมดทดสอบ: ตั้งชื่อผู้ใช้ (เช่น cust1, car1, admin)'); if (!n) return; try { localStorage.setItem('qb_dev', n); } catch {} TOKEN = 'dev:' + n; }
+  await act(async () => { CONF = await api('/api/config'); await load(); });
+}
+async function load() {
+  ME = await api('/api/me');
+  if (ME.signup_required) return signupView();
+  $('#who').textContent = ME.user.display_name + ' · ' + { customer: 'ลูกค้า', carrier: 'ผู้ขนส่ง', admin: 'แอดมิน' }[ME.user.role];
+  const tabs = { customer: [['new', 'ลงงาน'], ['jobs', 'งานของฉัน'], ['help', 'ติดต่อ']], carrier: [['market', 'ตลาดงาน'], ['mybids', 'งานที่เสนอ'], ['verify', 'ยืนยันตัวตน'], ['help', 'ติดต่อ']], admin: [['admin', 'แอดมิน'], ['help', 'ติดต่อ']] }[ME.user.role];
+  window.TABS = tabs; show(tabs[0][0]);
+}
+function nav() { $('#nav').innerHTML = TABS.map(([k, n]) => `<button class="${k === tab ? 'on' : ''}" aria-current="${k === tab}" onclick="show('${k}')">${n}</button>`).join(''); }
+async function show(t) { clearInterval(window.CDT); tab = t; nav(); await act(async () => { $('#app').innerHTML = await V[t](); if (V['after_' + t]) V['after_' + t](); window.scrollTo(0, 0); }); }
+const refresh = () => show(tab);
+
+// ----- สมัคร -----
+function signupView() {
+  $('#nav').innerHTML = ''; $('#app').innerHTML = `<div class="c"><h2>สมัครใช้งาน</h2><label for="sr">คุณคือ</label><select id="sr" onchange="$('#sty').style.display=this.value==='carrier'?'block':'none'"><option value="customer">ลูกค้า (ลงงานขนส่ง)</option><option value="carrier">ผู้ขนส่ง (เสนอราคา)</option></select>
+  <label for="sn">ชื่อ</label><input id="sn" value="${esc(ME.name || '')}"><label for="sp">เบอร์โทร</label><input id="sp" inputmode="tel" placeholder="08x-xxx-xxxx">
+  <div id="sty" style="display:none"><label for="st">ประเภทผู้ขนส่ง</label><select id="st"><option value="individual">เจ้าของรถอิสระ</option><option value="company">บริษัทขนส่ง</option></select></div>
+  <div class="row" style="margin-top:12px"><input type="checkbox" id="sk"><label for="sk" class="m" style="margin:0">ยอมรับเงื่อนไขการใช้งาน ไม่ขนของผิดกฎหมายหรือวัตถุอันตราย และผู้ขนส่งไม่รับงานเกินพิกัดรถ</label></div>
+  <button class="btn" onclick="signup()">สมัคร</button></div>`;
+}
+const signup = () => act(async () => {
+  if (!$('#sk').checked) throw new Error('กรุณายอมรับเงื่อนไข'); if (!$('#sp').value.trim()) throw new Error('กรอกเบอร์โทร');
+  await api('/api/signup', { json: { role: $('#sr').value, name: $('#sn').value, phone: $('#sp').value, type: $('#st').value } }); await load();
+});
+
+const V = {};
+// ----- ลูกค้า: ลงงาน -----
+V.new = async () => `<div class="c"><h2>ลงงานขนส่ง</h2>
+ <label for="cg">ขนอะไร</label><select id="cg">${Object.entries(L.cargo).map(([k, v]) => `<option value="${k}">${v}</option>`).join('')}</select>
+ <label for="wt">น้ำหนักโดยประมาณ</label><select id="wt">${WEIGHTS.map((w, i) => `<option value="${i}" ${i === 2 ? 'selected' : ''}>${w[2]}</option>`).join('')}</select>
+ <label for="op">ต้นทาง (จังหวัด)</label><input id="op" placeholder="ชลบุรี"><label for="od">ที่อยู่รับของละเอียด (ผู้ขนส่งเห็นหลังคุณชำระค่าจองงาน)</label><input id="od">
+ <label for="dp">ปลายทาง (จังหวัด)</label><input id="dp" placeholder="ขอนแก่น"><label for="dd">ที่อยู่ส่งของละเอียด</label><input id="dd">
+ <label for="cn">ชื่อผู้ติดต่อ</label><input id="cn" value="${esc(ME.user.display_name)}"><label for="cp">เบอร์ผู้ติดต่อ</label><input id="cp" inputmode="tel" value="${esc(ME.user.phone || '')}">
+ <label for="pk">วัน-เวลารับของ</label><input id="pk" type="datetime-local"><label for="cl">เปิดประมูลนาน</label><select id="cl"><option value="3">3 ชม.</option><option value="6" selected>6 ชม.</option><option value="24">24 ชม.</option></select>
+ <label>รถที่รับได้</label><div class="row"><label class="row"><input type="checkbox" class="vt" value="pickup" checked>กระบะ</label><label class="row"><input type="checkbox" class="vt" value="truck6" checked>6 ล้อ</label><label class="row"><input type="checkbox" class="vt" value="truck10" checked>10 ล้อ</label></div>
+ <label for="bt">ตัวถัง</label><select id="bt"><option value="">ไม่ระบุ</option><option value="box">ตู้ทึบ</option><option value="open">คอก</option></select>
+ <label for="nt">รายละเอียดเพิ่ม (ไม่บังคับ)</label><input id="nt"><button class="btn" onclick="postJob()">ลงงาน</button></div>`;
+const postJob = () => act(async () => {
+  const w = WEIGHTS[+$('#wt').value], pk = $('#pk').value; if (!pk) throw new Error('missing_fields');
+  const pickup = new Date(pk), close = new Date(Date.now() + +$('#cl').value * 3600e3);
+  const vt = [...document.querySelectorAll('.vt:checked')].map((x) => x.value); if (!vt.length) throw new Error('เลือกรถอย่างน้อย 1 แบบ');
+  await api('/api/jobs', { json: { cargo_type: $('#cg').value, cargo_note: $('#nt').value, weight_kg_min: w[0], weight_kg_max: w[1], origin_province: $('#op').value.trim(), origin_detail: $('#od').value, dest_province: $('#dp').value.trim(), dest_detail: $('#dd').value, contact_name: $('#cn').value, contact_phone: $('#cp').value, pickup_at: pickup.toISOString(), bid_close_at: close.toISOString(), allowed_vehicle_types: vt, required_body_type: $('#bt').value || null } });
+  toast('ลงงานแล้ว'); show('jobs');
+});
+
+// ----- รีวิว (ใช้ทั้งสองฝั่ง) -----
+const reviewForm = (id, tags) => `<div class="c"><b>ให้คะแนน</b><label for="rs${id}">คะแนน</label><select id="rs${id}">${[5, 4, 3, 2, 1].map((n) => `<option value="${n}">${'★'.repeat(n)} ${n}</option>`).join('')}</select>
+ <div class="m" style="margin-top:8px">${tags.map((t) => `<label class="row" style="font-weight:400;margin:4px 0"><input type="checkbox" class="rt${id}" value="${t[0]}">${t[1]}</label>`).join('')}</div>
+ <label for="rc${id}">ความเห็น (ไม่บังคับ)</label><input id="rc${id}"><div class="m">รีวิวจะแสดงเมื่ออีกฝ่ายรีวิวแล้ว หรือครบ 7 วัน</div><button class="btn" onclick="sendReview(${id})">ส่งรีวิว</button></div>`;
+const CT = [['on_time', 'ตรงเวลา'], ['careful', 'ดูแลของดี'], ['polite', 'สุภาพ'], ['late', 'มาสาย'], ['damaged', 'ของเสียหาย']], KT = [['on_time', 'อยู่ตามนัด'], ['accurate', 'ข้อมูลงานตรง'], ['polite', 'สุภาพ'], ['paid', 'จ่ายครบตามตกลง']];
+const sendReview = (id) => act(async () => { await api(`/api/jobs/${id}/review`, { json: { score: +$('#rs' + id).value, comment: $('#rc' + id).value, tags: [...document.querySelectorAll('.rt' + id + ':checked')].map((x) => x.value) } }); toast('ขอบคุณสำหรับรีวิว'); refresh(); });
+
+// ----- ลูกค้า: งานของฉัน -----
+V.jobs = async () => {
+  const jobs = await api('/api/my/jobs');
+  const cards = await Promise.all(jobs.map(async (j) => {
+    let x = `<div class="c"><div class="r"><b>${L.cargo[j.cargo_type]} · ≤${(j.weight_kg_max / 1000).toLocaleString('th-TH')} ตัน</b>${badge(L.st[j.status], j.status === 'done' ? 'ok' : j.status === 'cancelled' ? 'no' : '')}</div><div class="m">${route(j)} · รับของ ${fmt(j.pickup_at)}</div>`;
+    if (j.status === 'open' || j.status === 'closed') {
+      x += `<div class="m">ปิดประมูล ${fmt(j.bid_close_at)} · ผู้เสนอราคา ${j.bid_count} ราย (เห็นเฉพาะคุณ)</div><button class="b2" onclick="toggle(${j.id})">${EXP[j.id] ? 'ซ่อน' : 'ดู'}ราคาที่เสนอ</button>`;
+      if (EXP[j.id]) {
+        const r = await api(`/api/jobs/${j.id}/bids`), closed = r.job_status === 'closed' || new Date(j.bid_close_at) <= new Date();
+        x += (r.bids.length ? r.bids.map((b, i) => `<div class="c"><div class="r"><b><a href="#" onclick="event.preventDefault();profile(${b.carrier_id})">${esc(b.carrier_name)}</a> ${b.verify_level !== 'none' ? badge('ยืนยันแล้ว', 'ok') : ''}</b>${i === 0 ? badge('ต่ำสุด', 'ok') : ''}</div><div class="m">${L.veh[b.vehicle_type]} ${L.body[b.body_type]} · ★ ${b.rating_avg ?? '-'} (${b.rating_count}) · ${b.jobs_done} งาน · ไม่มารับงาน ${b.no_show_count}</div><div class="r"><span class="big">${baht(b.amount_total)}</span><span class="m">ค่าจองงาน ${baht(b.booking_fee)}</span></div>${closed ? `<button class="btn" onclick="award(${j.id},${b.bid_id})">เลือกรายนี้</button>` : ''}</div>`).join('') : '<div class="m">ยังไม่มีผู้เสนอราคา</div>') + (closed ? '' : '<div class="m">เลือกผู้ชนะได้เมื่อปิดประมูล</div>');
+      }
+    }
+    if (j.status === 'awarded' && ['pending', 'verifying'].includes(j.pay_status)) x += `<div class="c hl"><b>ค่าจองงาน ${baht(j.fee_amount)}</b><div class="m">ราคาที่ตกลง ${baht(j.job_price)} · ส่วนที่เหลือ ${baht(j.carrier_collect_amount)} จ่ายผู้ขนส่งโดยตรง</div>${j.pay_status === 'verifying' ? '<div class="m">ส่งสลิปแล้ว ทีมงานกำลังตรวจสอบ</div>' : `<div class="m">ชำระภายใน ${fmt(j.due_at)}</div>`}${j.slip_note ? `<div class="m">สลิปไม่ผ่าน: ${esc(j.slip_note)}</div>` : ''}<button class="btn" onclick="PAYID=${j.id};show('pay')">${j.pay_status === 'verifying' ? 'ดูสถานะการชำระเงิน' : 'ไปหน้าชำระเงิน'}</button></div>`;
+    if (j.status === 'in_progress' || j.status === 'done') {
+      const c = await api(`/api/jobs/${j.id}/contact`).catch(() => null);
+      if (c) x += `<div class="c hl"><div class="r"><span>ผู้ขนส่ง</span><b>${esc(c.carrier_name)}</b></div><div class="r"><span>เบอร์ผู้ขนส่ง</span><b>${esc(c.carrier_phone || '-')}</b></div><div class="r"><span>จ่ายผู้ขนส่งโดยตรง</span><b>${baht(c.customer_pays_carrier)}</b></div></div>`;
+    }
+    if (j.status === 'in_progress') x += `<button class="btn" onclick="complete(${j.id})">ยืนยันรับของ</button><button class="b2" onclick="refund(${j.id})">ขอคืนค่าจองงาน</button>`;
+    if (j.pay_status === 'refund_requested') x += `<div class="m">ส่งคำขอคืนค่าจองแล้ว ทีมงานกำลังตรวจสอบ</div>`;
+    if (j.status === 'done' && !j.reviewed) x += reviewForm(j.id, CT);
+    return x + '</div>';
+  }));
+  return `<h2>งานของฉัน</h2><button class="b2" onclick="refresh()">รีเฟรช</button>` + (cards.join('') || '<div class="c m">ยังไม่มีงาน ไปที่แท็บลงงาน</div>');
+};
+const toggle = (id) => { EXP[id] = !EXP[id]; refresh(); };
+const award = (j, b) => act(async () => { if (!confirm('เลือกผู้ขนส่งรายนี้ และไปชำระค่าจองงาน?')) return; await api(`/api/jobs/${j}/award`, { json: { bid_id: b } }); EXP[j] = false; refresh(); });
+const complete = (j) => act(async () => { if (!confirm('ยืนยันว่าได้รับของครบแล้ว?')) return; await api(`/api/jobs/${j}/complete`, { method: 'POST' }); refresh(); });
+const refund = (j) => act(async () => { const r = prompt('เหตุผลที่ขอคืนค่าจองงาน'); if (!r) return; await api(`/api/jobs/${j}/refund-request`, { json: { reason: r } }); toast('ส่งคำขอแล้ว'); refresh(); });
+const profile = (id) => act(async () => {
+  const p = await api(`/api/carriers/${id}/profile`);
+  alert(`${p.name}${p.verify_level !== 'none' ? ' (ยืนยันแล้ว)' : ''}\n★ ${p.rating_avg ?? '-'} จาก ${p.rating_count} รีวิว · ${p.jobs_done} งานสำเร็จ · ไม่มารับงาน ${p.no_show_count}\nรถ: ${p.vehicles.map((v) => `${L.veh[v.vehicle_type]} ${L.body[v.body_type]} ${v.max_load_kg} กก.`).join(', ') || '-'}\n\nรีวิวล่าสุด:\n${p.recent_reviews.map((r) => '★'.repeat(r.score) + ' ' + (r.comment || '')).join('\n') || '-'}`);
+});
+
+// ----- ผู้ขนส่ง: ตลาดงาน -----
+V.market = async () => {
+  let jobs, vs;
+  try { [jobs, vs] = await Promise.all([api('/api/jobs'), api('/api/vehicles')]); }
+  catch (e) { if (e.message === 'not_verified') return `<div class="c hl"><b>ยังเสนอราคาไม่ได้</b><div class="m">ต้องยืนยันตัวตนและเอกสารรถให้ผ่านก่อน</div><button class="btn" onclick="show('verify')">ไปยืนยันตัวตน</button></div>`; throw e; }
+  const ok = vs.filter((v) => v.verify_status === 'approved');
+  window.VOK = ok;
+  return `<h2>งานที่เปิดประมูล</h2><button class="b2" onclick="refresh()">รีเฟรช</button>` + (jobs.map((j) => `<div class="c"><div class="r"><b>${L.cargo[j.cargo_type]} · ${j.weight_kg_min / 1000}–${j.weight_kg_max / 1000} ตัน</b>${badge('ปิด ' + fmt(j.bid_close_at))}</div><div class="m">${route(j)} · รับของ ${fmt(j.pickup_at)}${j.required_body_type ? ' · ' + L.body[j.required_body_type] : ''}</div>${j.cargo_note ? `<div class="m">${esc(j.cargo_note)}</div>` : ''}<div class="m">ที่อยู่ละเอียดเปิดหลังลูกค้าชำระค่าจองงาน</div>
+   <label for="p${j.id}">ราคาที่เสนอ (บาท) รวมทุกอย่าง${j.my_bid ? ` · ราคาของคุณ ${baht(j.my_bid)}` : ''}</label><input id="p${j.id}" inputmode="numeric" value="${j.my_bid ?? ''}" oninput="calc(${j.id})">
+   <label for="v${j.id}">รถที่ใช้</label><select id="v${j.id}">${ok.filter((v) => v.max_load_kg >= j.weight_kg_max).map((v) => `<option value="${v.id}">${L.veh[v.vehicle_type]} ${L.body[v.body_type]} · ${esc(v.plate_no)}</option>`).join('')}</select>
+   <div class="c hl" id="bk${j.id}"></div><div class="m">ราคาเป็นความลับ ไม่มีผู้ขนส่งรายอื่นเห็น · แก้ได้ 2 ครั้ง</div><button class="btn" onclick="bid(${j.id})">${j.my_bid ? 'แก้ราคา' : 'ยืนยันราคา'}</button></div>`).join('') || '<div class="c m">ยังไม่มีงานที่รถของคุณรับได้</div>');
+};
+V.after_market = () => document.querySelectorAll('[id^=p]').forEach((e) => /^p\d+$/.test(e.id) && calc(e.id.slice(1)));
+function calc(id) { const v = parseInt($('#p' + id).value, 10) || 0; $('#bk' + id).innerHTML = v ? `<div class="r"><span>ราคาที่เสนอ</span><b>${baht(v)}</b></div><div class="r"><span>หักค่าบริการแพลตฟอร์ม 3%</span><b>−${baht(fee(v))}</b></div><div class="r"><b>ยอดที่คุณเก็บจากลูกค้าเอง</b><b>${baht(v - fee(v))}</b></div><div class="m">ลูกค้าจ่ายค่าจองงานให้แพลตฟอร์มผ่านระบบ แล้วจ่ายส่วนที่เหลือให้คุณโดยตรง ลูกค้าจ่ายรวมเท่าราคาที่เสนอ</div>` : '<div class="m">กรอกราคาเพื่อดูยอดที่จะได้รับ</div>'; }
+const bid = (id) => act(async () => { const r = await api(`/api/jobs/${id}/bid`, { method: 'PUT', json: { vehicle_id: +$('#v' + id).value, amount_total: +$('#p' + id).value } }); toast(`บันทึกราคาแล้ว เก็บจากลูกค้า ${baht(r.you_collect_from_customer)} · แก้ได้อีก ${r.edits_left} ครั้ง`); refresh(); });
+
+// ----- ผู้ขนส่ง: งานที่เสนอ -----
+V.mybids = async () => {
+  const bs = await api('/api/my/bids');
+  const cards = await Promise.all(bs.map(async (b) => {
+    const res = { won: ['ได้งาน', 'ok'], lost: ['ไม่ได้งาน', 'no'], pending: ['รอผล', ''] }[b.result];
+    let x = `<div class="c"><div class="r"><b>${L.cargo[b.cargo_type]} · ${baht(b.amount_total)}</b>${badge(res[0], res[1])}</div><div class="m">${route(b)} · รับของ ${fmt(b.pickup_at)}</div>`;
+    if (b.result === 'won' && b.pay_status === 'pending') x += `<div class="m">รอลูกค้าชำระค่าจองงาน ${baht(b.fee_amount)} แล้วที่อยู่และเบอร์ติดต่อจะเปิดให้</div>`;
+    if (b.result === 'won' && b.pay_status === 'verifying') x += `<div class="m">ลูกค้าส่งสลิปแล้ว กำลังตรวจสอบ ที่อยู่และเบอร์จะเปิดเมื่อผ่าน</div>`;
+    if (b.result === 'won' && ['in_progress', 'done'].includes(b.job_status)) {
+      const c = await api(`/api/jobs/${b.job_id}/contact`).catch(() => null);
+      if (c) x += `<div class="c hl"><div class="r"><span>รับของ</span><b>${esc(c.origin || '-')}</b></div><div class="r"><span>ส่งของ</span><b>${esc(c.dest || '-')}</b></div><div class="r"><span>ติดต่อ</span><b>${esc(c.contact_name || '')} ${esc(c.contact_phone || '')}</b></div><div class="r"><span>ราคางาน ${baht(b.amount_total)} หัก 3%</span><b>−${baht(b.fee_amount)}</b></div><div class="r"><b>เก็บจากลูกค้า</b><b class="big">${baht(b.carrier_collect_amount)}</b></div></div>`;
+    }
+    if (b.job_status === 'done' && b.result === 'won' && !b.reviewed) x += reviewForm(b.job_id, KT);
+    return x + '</div>';
+  }));
+  return `<h2>งานที่เสนอราคา</h2><button class="b2" onclick="refresh()">รีเฟรช</button>` + (cards.join('') || '<div class="c m">ยังไม่เคยเสนอราคา</div>');
+};
+
+// ----- ผู้ขนส่ง: ยืนยันตัวตน -----
+V.verify = async () => {
+  const [me, vs, docs] = await Promise.all([api('/api/me'), api('/api/vehicles'), api('/api/documents')]);
+  const last = (t, v) => docs.find((d) => d.doc_type === t && (d.vehicle_id ?? null) === (v ?? null));
+  const row = (t, v) => { const d = last(t, v); return `<div class="r" style="align-items:center"><span>${L.doc[t]}<br>${d ? badge(L.ds[d.status], d.status === 'approved' ? 'ok' : d.status === 'pending' ? '' : 'no') : ''}${d && d.reject_reason ? `<div class="m">เหตุผล: ${esc(d.reject_reason)}</div>` : ''}</span><label class="b2" style="margin:0;display:inline-block">${d ? 'อัปโหลดใหม่' : 'อัปโหลด'}<input type="file" accept="image/*,application/pdf" style="display:none" onchange="upload('${t}',${v ?? 'null'},this)"></label></div>`; };
+  const lv = { none: 'ยังไม่ยืนยัน', verified: 'ยืนยันแล้ว', premium: 'ยืนยันพิเศษ' }[me.carrier.verify_level];
+  return `<div class="c ${me.carrier.verify_level === 'none' ? 'hl' : ''}"><h2>สถานะ: ${lv}</h2><div class="m">ต้องผ่าน บัตร+เซลฟี่+ใบขับขี่ และรถอย่างน้อย 1 คัน (เล่มทะเบียน+รูปรถ) จึงเสนอราคาได้ แอดมินตรวจภายใน 1 วันทำการ</div></div>
+  <div class="c"><b>เอกสารส่วนตัว</b>${['id_card', 'selfie', 'license'].map((t) => row(t, null)).join('')}</div>
+  ${vs.map((v) => `<div class="c"><div class="r"><b>${L.veh[v.vehicle_type]} ${L.body[v.body_type]} · ${esc(v.plate_no)}</b>${badge(L.ds[v.verify_status], v.verify_status === 'approved' ? 'ok' : '')}</div><div class="m">บรรทุกสูงสุด ${v.max_load_kg} กก.</div>${['registration', 'vehicle_photo', 'insurance'].map((t) => row(t, v.id)).join('')}</div>`).join('')}
+  <div class="c"><b>เพิ่มรถ</b><label for="vt">ประเภท</label><select id="vt"><option value="pickup">กระบะ</option><option value="truck6">6 ล้อ</option><option value="truck10">10 ล้อ</option></select><label for="vb">ตัวถัง</label><select id="vb"><option value="box">ตู้ทึบ</option><option value="open">คอก</option></select>
+  <label for="vp">ทะเบียน</label><input id="vp"><label for="vw">น้ำหนักบรรทุกสูงสุด (กก.) ตามเล่มทะเบียน</label><input id="vw" inputmode="numeric"><button class="btn" onclick="addVeh()">เพิ่มรถ</button></div>`;
+};
+const addVeh = () => act(async () => { await api('/api/vehicles', { json: { vehicle_type: $('#vt').value, body_type: $('#vb').value, plate_no: $('#vp').value, max_load_kg: +$('#vw').value } }); refresh(); });
+const upload = (t, v, el) => act(async () => {
+  const f = el.files[0]; if (!f) return;
+  let q = v ? `?vehicle_id=${v}` : ''; if (t === 'license' || t === 'insurance') { const e = prompt('วันหมดอายุ (ปี-เดือน-วัน เช่น 2028-05-31)'); if (e) q += (q ? '&' : '?') + 'expires_at=' + encodeURIComponent(new Date(e).toISOString()); }
+  await api('/api/documents/' + t + q, { raw: f, type: f.type }); toast('อัปโหลดแล้ว รอแอดมินตรวจ'); refresh();
+});
+
+// ----- หน้าชำระเงินของ QuickBid (พร้อมเพย์) -----
+V.pay = async () => {
+  const j = (await api('/api/my/jobs')).find((x) => x.id === PAYID);
+  const back = `<button class="b2" onclick="show('jobs')">กลับไปงานของฉัน</button>`;
+  if (!j || !['pending', 'verifying'].includes(j.pay_status)) return `<div class="c"><b>ไม่มีรายการที่ต้องชำระ</b>${back}</div>`;
+  const head = `<div class="qbh"><div class="logo">Q</div><div><b>QuickBid</b><small>ชำระค่าจองงาน</small></div></div>`;
+  if (j.pay_status === 'verifying') return `<div class="c" style="padding:0;overflow:hidden">${head}<div style="padding:16px"><h2>ส่งสลิปแล้ว</h2><div class="m">ทีมงานกำลังตรวจสอบยอด ${baht(j.fee_amount)} เมื่อผ่านแล้วระบบจะเปิดช่องทางติดต่อผู้ขนส่งให้ทันที</div><button class="btn" onclick="refresh()">ตรวจสอบสถานะ</button>${back}</div></div>`;
+  return `<div class="c" style="padding:0;overflow:hidden">${head}<div style="padding:16px">
+   <div class="m" style="text-align:center">ค่าจองงาน 3% (ยอดที่ต้องชำระ)</div><div class="amt">${baht(j.fee_amount)}</div>
+   <div class="m" style="text-align:center">ราคางาน ${baht(j.job_price)} · ส่วนที่เหลือ ${baht(j.carrier_collect_amount)} จ่ายผู้ขนส่งโดยตรง</div>
+   <div class="qrbox">${QR.svg(j.qr_payload, { max: 280 })}</div>
+   <div class="m" style="text-align:center">สแกนด้วยแอปธนาคารใดก็ได้ที่รองรับพร้อมเพย์ · เหลือเวลา <b id="cd" data-due="${esc(j.due_at)}"></b></div>
+   ${CONF.pay_name ? `<div class="m" style="text-align:center">ชื่อผู้รับที่แสดงในแอปธนาคาร: <b>${esc(CONF.pay_name)}</b> (ผู้รับเงินของ QuickBid)</div>` : ''}
+   ${j.slip_note ? `<div class="c hl"><b>สลิปก่อนหน้าไม่ผ่าน</b><div class="m">${esc(j.slip_note)}</div></div>` : ''}
+   <div class="c"><div class="stp"><b>1</b><span>เปิดแอปธนาคาร สแกน QR นี้ (หรือบันทึกภาพหน้าจอแล้วเลือกจากอัลบั้ม)</span></div><div class="stp"><b>2</b><span>ตรวจว่ายอดเป็น ${baht(j.fee_amount)} แล้วโอน</span></div><div class="stp"><b>3</b><span>บันทึกสลิป แล้วกดส่งสลิปด้านล่าง</span></div></div>
+   <label class="btn" style="display:block;text-align:center;margin-top:10px">ส่งสลิปการโอน<input type="file" accept="image/*" style="display:none" onchange="sendSlip(${j.payment_id},this)"></label>${back}</div></div>`;
+};
+V.after_pay = () => { const el = $('#cd'); if (!el) return; const t = () => { const s = Math.max(0, Math.floor((new Date(el.dataset.due) - Date.now()) / 1000)); el.textContent = Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); }; t(); window.CDT = setInterval(t, 1000); };
+const sendSlip = (pid, el) => act(async () => { const f = el.files[0]; if (!f) return; await api(`/api/payments/${pid}/slip`, { raw: f, type: f.type }); toast('ส่งสลิปแล้ว รอตรวจสอบ'); show('pay'); });
+
+// ----- แอดมิน -----
+V.admin = async () => {
+  const [s, docs, rf, sl] = await Promise.all([api('/api/admin/summary'), api('/api/admin/pending'), api('/api/admin/refunds'), api('/api/admin/slips')]);
+  return `<h2>ภาพรวม</h2><div class="c"><div class="r"><span>งานเปิดประมูล</span><b>${s.open_jobs}</b></div><div class="r"><span>ค่าจองงานรอชำระ</span><b>${s.unpaid_fees}</b></div><div class="r"><span>สลิปรอตรวจ</span><b>${s.pending_slips}</b></div><div class="r"><span>ค่าจองงานที่รับเดือนนี้</span><b>${baht(s.fees_this_month)}</b></div></div>
+  <h2>สลิปค่าจองงานรอตรวจ (${sl.length})</h2><div class="m">ตรวจ 5 ข้อ: ยอดตรง · ผู้รับเป็นบัญชีพร้อมเพย์ของคุณ · วัน-เวลาหลังลงงาน · สถานะโอนสำเร็จ · เลขอ้างอิงไม่เคยใช้ (ระบบกันซ้ำให้อีกชั้น)</div>${sl.map((p) => `<div class="c"><b>${L.cargo[p.cargo_type]} · ${esc(p.origin_province)} → ${esc(p.dest_province)}</b><div class="m">ลูกค้า ${esc(p.customer)} · ต้องได้รับ ${baht(p.fee_amount)}</div><button class="b2" onclick="viewSlip(${p.id})">ดูสลิป</button><label for="sr${p.id}">เลขอ้างอิงรายการบนสลิป</label><input id="sr${p.id}" placeholder="เช่น 2025...."><button class="b2" onclick="confirmSlip(${p.id},true)">ผ่าน</button><button class="b2" onclick="confirmSlip(${p.id},false)">ไม่ผ่าน</button></div>`).join('') || '<div class="c m">ไม่มี</div>'}
+  <h2>เอกสารรอตรวจ (${docs.length})</h2>${docs.map((d) => `<div class="c"><b>${esc(d.carrier_name)}</b> · ${L.doc[d.doc_type]}${d.plate_no ? ' · ' + esc(d.plate_no) : ''}<div class="m">${d.expires_at ? 'หมดอายุ ' + fmt(d.expires_at) : ''}</div><button class="b2" onclick="viewDoc(${d.id})">ดูไฟล์</button><button class="b2" onclick="reviewDoc(${d.id},true)">ผ่าน</button><button class="b2" onclick="reviewDoc(${d.id},false)">ส่งกลับ</button></div>`).join('') || '<div class="c m">ไม่มี</div>'}
+  <h2>คำขอคืนค่าจอง (${rf.length})</h2>${rf.map((p) => `<div class="c"><b>${L.cargo[p.cargo_type]} · ${esc(p.origin_province)} → ${esc(p.dest_province)}</b><div class="m">ค่าจอง ${baht(p.fee_amount)} · เหตุผล: ${esc(p.refund_reason)}</div><button class="b2" onclick="decide(${p.id},true,false)">คืนเงิน</button><button class="b2" onclick="decide(${p.id},true,true)">คืน + บันทึกไม่มารับงาน</button><button class="b2" onclick="decide(${p.id},false,false)">ปฏิเสธ</button></div>`).join('') || '<div class="c m">ไม่มี</div>'}`;
+};
+const viewSlip = (id) => act(async () => { window.open(URL.createObjectURL(await api(`/api/admin/payments/${id}/slip`)), '_blank'); });
+const confirmSlip = (id, approve) => act(async () => { let reason; if (!approve) { reason = prompt('เหตุผลที่ไม่ผ่าน (ลูกค้าจะเห็น)'); if (!reason) return; } await api(`/api/admin/payments/${id}/confirm`, { json: { approve, slip_ref: ($('#sr' + id) || {}).value, reason } }); refresh(); });
+const viewDoc = (id) => act(async () => { const b = await api(`/api/admin/documents/${id}/file`); window.open(URL.createObjectURL(b), '_blank'); });
+const reviewDoc = (id, approve) => act(async () => { let reason; if (!approve) { reason = prompt('เหตุผลที่ส่งกลับ'); if (!reason) return; } await api(`/api/admin/documents/${id}/review`, { json: { approve, reason } }); refresh(); });
+const decide = (id, approve, no_show) => act(async () => { if (!confirm(approve ? 'ยืนยันคืนเงิน? (ต้องโอนคืนผ่านผู้ให้บริการชำระเงินด้วย)' : 'ปฏิเสธคำขอ?')) return; await api(`/api/admin/payments/${id}/refund`, { json: { approve, carrier_no_show: no_show } }); refresh(); });
+
+// ----- ติดต่อ / เงื่อนไข -----
+V.help = async () => `<div class="c"><h2>ติดต่อเรา</h2><div class="r"><span>LINE Official</span><b>[LINE OA ของคุณ]</b></div><div class="r"><span>โทร</span><b>[เบอร์ศูนย์]</b></div><div class="r"><span>เวลาทำการ</span><b>[วัน-เวลาทำการ]</b></div><div class="m">แจ้งปัญหางาน เช่น ผู้ขนส่งไม่มารับงาน น้ำหนักไม่ตรง หรือไม่ได้รับเงินจากลูกค้า พร้อมรูปหลักฐาน</div></div>
+ <div class="c"><h2>ค่าจองงาน 3%</h2><div class="m">ค่าจองงานคือค่าบริการแพลตฟอร์มที่ลูกค้าชำระตอนเลือกผู้ขนส่ง (พร้อมเพย์ QR เท่านั้น ไม่รับบัตรเครดิต) แล้วส่งสลิปให้ทีมงานตรวจสอบ และเป็นส่วนหนึ่งของราคารวมที่ตกลง ส่วนที่เหลือลูกค้าจ่ายให้ผู้ขนส่งโดยตรง</div></div>
+ <div class="c"><h2>เงื่อนไขการคืนค่าจองงาน</h2><b>คืนเต็มจำนวน</b><div class="m">ผู้ขนส่งไม่มารับงานตามนัดหรือยกเลิก · รถไม่ตรงกับที่เสนอ · ชำระซ้ำหรือระบบผิดพลาด</div><b>พิจารณาเป็นรายกรณี</b><div class="m">ลูกค้ายกเลิกก่อนเวลารับของนานพอ [กำหนดชั่วโมง] ชม. · ข้อมูลงานจริงต่างจากที่ลงไว้มาก</div><b>ไม่คืน</b><div class="m">ลูกค้ายกเลิกกระชั้นชิด · ไม่มีผู้รับ-ส่งตามนัดหรือให้ข้อมูลไม่ถูกต้อง · งานสำเร็จแล้ว</div><div class="m" style="margin-top:8px">ขั้นตอน: กดขอคืนในหน้างาน → ทีมงานตรวจสอบภายใน [กำหนดวันทำการ] วัน → คืนเข้าพร้อมเพย์ภายใน [กำหนดวัน] วัน · ไม่รวมความเสียหายของสินค้า ซึ่งตกลงกับผู้ขนส่งโดยตรง</div></div>`;
+boot();
+</script></body></html>
