@@ -112,7 +112,7 @@ const L = {
 };
 const WEIGHTS = [[0, 500, 'ไม่ถึง 500 กก.'], [500, 1000, '0.5–1 ตัน'], [1000, 3000, '1–3 ตัน'], [3000, 6000, '3–6 ตัน'], [6000, 10000, '6–10 ตัน'], [10000, 15000, 'เกิน 10 ตัน']];
 const ERR = { not_verified: 'ต้องยืนยันตัวตนให้ครบก่อน (แท็บยืนยันตัวตน)', vehicle_too_small: 'รถคันนี้บรรทุกไม่ถึงน้ำหนักงาน', edit_limit: 'แก้ราคาครบ 2 ครั้งแล้ว', auction_closed: 'ปิดประมูลแล้ว', not_closed: 'ยังเปิดประมูลอยู่', bad_vehicle: 'เลือกรถที่ผ่านการยืนยัน', vehicle_type_not_allowed: 'งานนี้ไม่รับรถประเภทนี้', body_type_not_allowed: 'งานนี้ต้องการตัวถังอีกแบบ', already_reviewed: 'รีวิวไปแล้ว', missing_fields: 'กรอกข้อมูลให้ครบ', bad_times: 'เวลาปิดประมูลต้องอยู่ก่อนเวลารับของ', reason_required: 'ใส่เหตุผล', too_large: 'ไฟล์ใหญ่เกิน 5 MB', bad_file_type: 'รับเฉพาะรูปหรือ PDF', forbidden: 'ไม่มีสิทธิ์', failed: 'เชื่อมต่อเซิร์ฟเวอร์ไม่ได้' };
-let TOKEN, ME, CONF = { fee_rate: 0.03, min_fee: 0, pay_name: '' }, tab, EXP = {}, PAYID;
+let NOTI_N = 0, AJS = 'open', AJID, TOKEN, ME, CONF = { fee_rate: 0.03, min_fee: 0, pay_name: '' }, tab, EXP = {}, PAYID;
 const fee = (p) => Math.max(Math.round(p * CONF.fee_rate), CONF.min_fee), baht = (n) => '฿' + Number(n).toLocaleString('th-TH');
 const fmt = (d) => new Date(d).toLocaleString('th-TH', { dateStyle: 'medium', timeStyle: 'short' });
 function toast(m) { const t = $('#toast'); t.textContent = m; t.style.display = 'block'; clearTimeout(toast.t); toast.t = setTimeout(() => (t.style.display = 'none'), 3500); }
@@ -136,12 +136,14 @@ async function load() {
   ME = await api('/api/me');
   if (ME.signup_required) return signupView();
   $('#who').textContent = ME.user.display_name + ' · ' + { customer: 'ลูกค้า', carrier: 'ผู้ขนส่ง', admin: 'แอดมิน' }[ME.user.role];
-  const tabs = { customer: [['new', 'ลงงาน'], ['jobs', 'งานของฉัน'], ['help', 'ติดต่อ']], carrier: [['market', 'ตลาดงาน'], ['mybids', 'งานที่เสนอ'], ['verify', 'ยืนยันตัวตน'], ['help', 'ติดต่อ']], admin: [['admin', 'แอดมิน'], ['help', 'ติดต่อ']] }[ME.user.role];
+  const tabs = { customer: [['new', 'ลงงาน'], ['jobs', 'งานของฉัน'], ['noti', 'แจ้งเตือน'], ['help', 'ติดต่อ']], carrier: [['market', 'ตลาดงาน'], ['mybids', 'งานที่เสนอ'], ['verify', 'ยืนยัน'], ['noti', 'แจ้งเตือน'], ['help', 'ติดต่อ']], admin: [['admin', 'แอดมิน'], ['ajobs', 'งานทั้งหมด'], ['noti', 'แจ้งเตือน'], ['help', 'ติดต่อ']] }[ME.user.role];
   window.TABS = tabs; show(tabs[0][0]);
 }
-function nav() { $('#nav').innerHTML = TABS.map(([k, n]) => `<button class="${k === tab ? 'on' : ''}" aria-current="${k === tab}" onclick="show('${k}')">${n}</button>`).join(''); }
-async function show(t) { clearInterval(window.CDT); tab = t; nav(); await act(async () => { $('#app').innerHTML = await V[t](); if (V['after_' + t]) V['after_' + t](); window.scrollTo(0, 0); }); }
+function nav() { $('#nav').innerHTML = TABS.map(([k, n]) => `<button class="${k === tab ? 'on' : ''}" aria-current="${k === tab}" onclick="show('${k}')">${n}${k === 'noti' && NOTI_N ? ' (' + NOTI_N + ')' : ''}</button>`).join(''); }
+async function show(t) { clearInterval(window.CDT); tab = t; nav(); await act(async () => { $('#app').innerHTML = await V[t](); if (V['after_' + t]) V['after_' + t](); window.scrollTo(0, 0); }); if (t !== 'noti') loadNoti(); }
 const refresh = () => show(tab);
+const loadNoti = async () => { try { NOTI_N = (await api('/api/notifications')).unread; nav(); } catch {} };
+const ts = (s) => (/Z$|\+/.test(s) ? s : s.replace(' ', 'T') + 'Z');
 
 // ----- สมัคร -----
 function signupView() {
@@ -303,8 +305,32 @@ const viewDoc = (id) => act(async () => { const b = await api(`/api/admin/docume
 const reviewDoc = (id, approve) => act(async () => { let reason; if (!approve) { reason = prompt('เหตุผลที่ส่งกลับ'); if (!reason) return; } await api(`/api/admin/documents/${id}/review`, { json: { approve, reason } }); refresh(); });
 const decide = (id, approve, no_show) => act(async () => { if (!confirm(approve ? 'ยืนยันคืนเงิน? (ต้องโอนคืนผ่านผู้ให้บริการชำระเงินด้วย)' : 'ปฏิเสธคำขอ?')) return; await api(`/api/admin/payments/${id}/refund`, { json: { approve, carrier_no_show: no_show } }); refresh(); });
 
+// ----- แอดมิน: งานทั้งหมด -----
+V.ajobs = async () => {
+  const jobs = await api('/api/admin/jobs?status=' + AJS);
+  const chips = [['open', 'เปิดประมูล'], ['closed', 'รอเลือก'], ['awarded', 'รอชำระ'], ['in_progress', 'กำลังขนส่ง'], ['done', 'เสร็จ'], ['all', 'ทั้งหมด']].map(([k, n]) => `<button class="b2" style="${k === AJS ? 'background:var(--navy);color:var(--navyink)' : ''}" onclick="AJS='${k}';refresh()">${n}</button>`).join('');
+  return `<h2>งานทั้งหมด</h2><div>${chips}</div>` + (jobs.map((j) => `<div class="c"><div class="r"><b>${L.cargo[j.cargo_type]} · ≤${(j.weight_kg_max / 1000).toLocaleString('th-TH')} ตัน</b>${badge(L.st[j.status], j.status === 'done' ? 'ok' : j.status === 'cancelled' ? 'no' : '')}</div><div class="m">${route(j)} · รับของ ${fmt(j.pickup_at)}</div><div class="m">ลูกค้า ${esc(j.customer)} · ผู้เสนอราคา ${j.bid_count} ราย${j.status === 'open' ? ' · ปิด ' + fmt(j.bid_close_at) : ''}</div><button class="b2" onclick="AJID=${j.id};show('ajob')">ดูรายละเอียด</button></div>`).join('') || '<div class="c m">ไม่มีงานในสถานะนี้</div>');
+};
+V.ajob = async () => {
+  const d = await api('/api/admin/jobs/' + AJID), j = d.job, p = d.payment;
+  return `<button class="b2" onclick="show('ajobs')">กลับไปรายการ</button><div class="c"><div class="r"><b>งาน #${j.id} · ${L.cargo[j.cargo_type]}</b>${badge(L.st[j.status], j.status === 'done' ? 'ok' : j.status === 'cancelled' ? 'no' : '')}</div>
+  <div class="r"><span>น้ำหนัก</span><b>${j.weight_kg_min / 1000}–${j.weight_kg_max / 1000} ตัน</b></div><div class="r"><span>รับของ</span><b>${fmt(j.pickup_at)}</b></div><div class="r"><span>ปิดประมูล</span><b>${fmt(j.bid_close_at)}</b></div>
+  <div class="r"><span>รถที่รับได้</span><b>${esc((Array.isArray(j.allowed_vehicle_types) ? j.allowed_vehicle_types : JSON.parse(j.allowed_vehicle_types || '[]')).map((v) => L.veh[v]).join(', '))}${j.required_body_type ? ' · ' + L.body[j.required_body_type] : ''}</b></div>${j.cargo_note ? `<div class="m">${esc(j.cargo_note)}</div>` : ''}</div>
+  <div class="c"><b>เส้นทาง</b><div class="m">รับ: ${esc(j.origin_province)} ${esc(j.origin_detail || '')}</div><div class="m">ส่ง: ${esc(j.dest_province)} ${esc(j.dest_detail || '')}</div></div>
+  <div class="c"><b>ลูกค้า</b><div class="m">${esc(d.customer.display_name)} · ${esc(d.customer.phone || '-')}</div><div class="m">ผู้ติดต่อหน้างาน ${esc(j.contact_name || '-')} ${esc(j.contact_phone || '')}</div></div>
+  <div class="c"><b>ราคาที่เสนอ (${d.bids.length})</b>${d.bids.map((b) => `<div class="r" style="border-top:1px solid var(--line);margin-top:6px;padding-top:6px"><span><b>${esc(b.carrier_name)}</b>${b.verify_level !== 'none' ? ' ' + badge('ยืนยันแล้ว', 'ok') : ''}<div class="m">${L.veh[b.vehicle_type]} ${L.body[b.body_type]} ${esc(b.plate_no)} · แก้ ${b.updated_count} ครั้ง · ${esc(b.status)}</div></span><b>${baht(b.amount_total)}</b></div>`).join('') || '<div class="m">ยังไม่มีผู้เสนอราคา</div>'}</div>
+  ${p ? `<div class="c hl"><b>ค่าจองงาน</b><div class="r"><span>สถานะ</span><b>${esc(p.status)}</b></div><div class="r"><span>ค่าจอง</span><b>${baht(p.fee_amount)}</b></div><div class="r"><span>ผู้ขนส่งเก็บเอง</span><b>${baht(p.carrier_collect_amount)}</b></div>${p.slip_ref ? `<div class="r"><span>เลขอ้างอิงสลิป</span><b>${esc(p.slip_ref)}</b></div>` : ''}${p.refund_reason ? `<div class="m">ขอคืน: ${esc(p.refund_reason)}</div>` : ''}</div>` : ''}
+  <div class="m">การเปิดดูรายละเอียดงานนี้ถูกบันทึกในระบบ (audit log) เพราะมีข้อมูลที่อยู่และราคาประมูลที่ปกติเห็นได้เฉพาะลูกค้า</div>`;
+};
+// ----- แจ้งเตือนในแอป -----
+V.noti = async () => {
+  const r = await api('/api/notifications');
+  if (r.unread) await api('/api/notifications/read', { method: 'POST' });
+  NOTI_N = 0; nav();
+  return `<h2>แจ้งเตือน</h2><div class="m">ข้อความสำคัญจะส่งไปที่ LINE ด้วย ถ้ายังไม่ได้รับ ให้เพิ่ม LINE Official Account ของ QuickBid เป็นเพื่อน</div>` + (r.items.map((i) => `<div class="c ${i.read ? '' : 'hl'}"><div>${esc(i.message)}</div><div class="m">${fmt(ts(i.sent_at))}</div></div>`).join('') || '<div class="c m">ยังไม่มีแจ้งเตือน</div>');
+};
 // ----- ติดต่อ / เงื่อนไข -----
-V.help = async () => `<div class="c"><h2>ติดต่อเรา</h2><div class="r"><span>LINE Official</span><b>[@107burfr]</b></div><div class="r"><span>โทร</span><b>[097-935-5261]</b></div><div class="r"><span>เวลาทำการ</span><b>[จ.- ศ. เวลา 09:00 น. - 17:00 น.]</b></div><div class="m">แจ้งปัญหางาน เช่น ผู้ขนส่งไม่มารับงาน น้ำหนักไม่ตรง หรือไม่ได้รับเงินจากลูกค้า พร้อมรูปหลักฐาน</div></div>
+V.help = async () => `<div class="c"><h2>ติดต่อเรา</h2><div class="r"><span>LINE Official</span><b>[LINE OA ของคุณ]</b></div><div class="r"><span>โทร</span><b>[เบอร์ศูนย์]</b></div><div class="r"><span>เวลาทำการ</span><b>[วัน-เวลาทำการ]</b></div><div class="m">แจ้งปัญหางาน เช่น ผู้ขนส่งไม่มารับงาน น้ำหนักไม่ตรง หรือไม่ได้รับเงินจากลูกค้า พร้อมรูปหลักฐาน</div></div>
  <div class="c"><h2>ค่าจองงาน 3%</h2><div class="m">ค่าจองงานคือค่าบริการแพลตฟอร์มที่ลูกค้าชำระตอนเลือกผู้ขนส่ง (พร้อมเพย์ QR เท่านั้น ไม่รับบัตรเครดิต) แล้วส่งสลิปให้ทีมงานตรวจสอบ และเป็นส่วนหนึ่งของราคารวมที่ตกลง ส่วนที่เหลือลูกค้าจ่ายให้ผู้ขนส่งโดยตรง</div></div>
  <div class="c"><h2>เงื่อนไขการคืนค่าจองงาน</h2><b>คืนเต็มจำนวน</b><div class="m">ผู้ขนส่งไม่มารับงานตามนัดหรือยกเลิก · รถไม่ตรงกับที่เสนอ · ชำระซ้ำหรือระบบผิดพลาด</div><b>พิจารณาเป็นรายกรณี</b><div class="m">ลูกค้ายกเลิกก่อนเวลารับของนานพอ [กำหนดชั่วโมง] ชม. · ข้อมูลงานจริงต่างจากที่ลงไว้มาก</div><b>ไม่คืน</b><div class="m">ลูกค้ายกเลิกกระชั้นชิด · ไม่มีผู้รับ-ส่งตามนัดหรือให้ข้อมูลไม่ถูกต้อง · งานสำเร็จแล้ว</div><div class="m" style="margin-top:8px">ขั้นตอน: กดขอคืนในหน้างาน → ทีมงานตรวจสอบภายใน [กำหนดวันทำการ] วัน → คืนเข้าพร้อมเพย์ภายใน [กำหนดวัน] วัน · ไม่รวมความเสียหายของสินค้า ซึ่งตกลงกับผู้ขนส่งโดยตรง</div></div>`;
 boot();
