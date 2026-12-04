@@ -2,6 +2,12 @@
 <html lang="th"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>QuickBid</title>
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#12263F">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="QuickBid">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="apple-touch-icon" href="icon-192.png">
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Thai:wght@400;600;700&display=swap" rel="stylesheet">
 <script src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
 <style>
@@ -22,12 +28,13 @@ input[type=checkbox]{width:auto;min-height:0}.row{display:flex;gap:8px;align-ite
 .b2{padding:10px 12px;border:1px solid var(--navy);border-radius:10px;background:transparent;color:var(--ink);font:600 14px "Noto Sans Thai",sans-serif;min-height:44px;margin:8px 8px 0 0}
 .bd{font-size:12px;font-weight:600;padding:2px 8px;border-radius:6px;background:var(--chip);display:inline-block}.ok{background:var(--ok)}.no{background:var(--bad)}.big{font-size:21px;font-weight:700}
 .qr{min-height:120px;border-radius:10px;background:var(--line);display:flex;align-items:center;justify-content:center;text-align:center;color:var(--mut);font-size:13px;margin:8px 0;padding:8px;word-break:break-all}
-.qbh{background:#12263F;color:#fff;border-radius:12px 12px 0 0;padding:16px;display:flex;gap:12px;align-items:center}.logo{width:44px;height:44px;border-radius:12px;background:#F59E0B;color:#12263F;font:700 26px "Noto Sans Thai",sans-serif;display:flex;align-items:center;justify-content:center}
+.qbh{background:#12263F;color:#fff;border-radius:12px 12px 0 0;padding:16px;display:flex;gap:12px;align-items:center}.logo{width:48px;height:48px;border-radius:12px;background:#fff;display:flex;align-items:center;justify-content:center;padding:4px;flex:0 0 auto}.logo img{max-width:100%;max-height:100%;display:block}
+header .logo{width:38px;height:38px;padding:3px}.hb{display:flex;align-items:center;gap:10px}
 .qbh b{font-size:20px}.qbh small{display:block;opacity:.85}.qrbox{background:#fff;border:3px solid #F59E0B;border-radius:14px;padding:12px;margin:12px auto;max-width:300px}.amt{font-size:34px;font-weight:700;text-align:center}.stp{display:flex;gap:10px;padding:5px 0}.stp b{flex:0 0 26px;height:26px;border-radius:13px;background:#F59E0B;color:#12263F;text-align:center;line-height:26px;font-size:14px}
 #toast{position:fixed;left:12px;right:12px;bottom:76px;background:#12263F;color:#fff;padding:12px;border-radius:10px;display:none;z-index:9}
 button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid #2F6FEB;outline-offset:2px}
 </style></head><body>
-<header><span>QuickBid</span><small id="who"></small></header>
+<header><span class="hb"><span class="logo"><img src="logo-mark.png" alt=""></span>QuickBid</span><small id="who"></small></header>
 <main id="app"><div class="c m">กำลังโหลด…</div></main>
 <nav id="nav" aria-label="เมนูหลัก"></nav><div id="toast" role="status"></div>
 <script>
@@ -101,6 +108,8 @@ const QR = (() => {
   }
   return { matrix, svg };
 })();
+if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
+let DEFER = null; window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); DEFER = e; });
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const L = {
@@ -120,13 +129,20 @@ async function api(path, o = {}) {
   const h = { authorization: 'Bearer ' + TOKEN }; if (o.json) h['content-type'] = 'application/json'; if (o.type) h['content-type'] = o.type;
   let r; try { r = await fetch(CFG.API + path, { method: o.method || (o.json || o.raw ? (o.raw ? 'PUT' : 'POST') : 'GET'), headers: h, body: o.json ? JSON.stringify(o.json) : o.raw }); } catch { throw new Error('failed'); }
   const d = (r.headers.get('content-type') || '').includes('json') ? await r.json() : await r.blob();
-  if (!r.ok) throw new Error(d.error || 'failed'); return d;
+  if (!r.ok) { if ((r.status === 401 || d.error === 'bad_token' || d.error === 'no_token') && CFG.LIFF_ID && typeof liff !== 'undefined') relogin(); throw new Error(d.error || 'failed'); }
+  return d;
 }
 const act = async (f) => { try { await f(); } catch (e) { toast(ERR[e.message] || e.message); } };
 const badge = (t, k = '') => `<span class="bd ${k}">${esc(t)}</span>`;
 const route = (j) => `${esc(j.origin_province)}${j.origin_district ? ' ' + esc(j.origin_district) : ''} → ${esc(j.dest_province)}${j.dest_district ? ' ' + esc(j.dest_district) : ''}`;
 
 // ----- ล็อกอิน -----
+// LINE ID tokens expire after a while (long-open app): log in again, but never in a tight loop.
+function relogin() {
+  try { const t = +sessionStorage.getItem('qb_rl') || 0; if (Date.now() - t < 30000) return; sessionStorage.setItem('qb_rl', Date.now()); } catch {}
+  try { liff.logout(); } catch {}
+  liff.login({ redirectUri: location.href.split('#')[0] });
+}
 async function boot() {
   if (CFG.LIFF_ID && typeof liff !== 'undefined') { await liff.init({ liffId: CFG.LIFF_ID }); if (!liff.isLoggedIn()) return liff.login(); TOKEN = liff.getIDToken(); }
   else { let n = localStorage.getItem('qb_dev') || prompt('โหมดทดสอบ: ตั้งชื่อผู้ใช้ (เช่น cust1, car1, admin)'); if (!n) return; try { localStorage.setItem('qb_dev', n); } catch {} TOKEN = 'dev:' + n; }
@@ -147,7 +163,7 @@ const ts = (s) => (/Z$|\+/.test(s) ? s : s.replace(' ', 'T') + 'Z');
 
 // ----- สมัคร -----
 function signupView() {
-  $('#nav').innerHTML = ''; $('#app').innerHTML = `<div class="c"><h2>สมัครใช้งาน</h2><label for="sr">คุณคือ</label><select id="sr" onchange="$('#sty').style.display=this.value==='carrier'?'block':'none'"><option value="customer">ลูกค้า (ลงงานขนส่ง)</option><option value="carrier">ผู้ขนส่ง (เสนอราคา)</option></select>
+  $('#nav').innerHTML = ''; $('#app').innerHTML = `<div class="c"><img src="logo.png" alt="QuickBid" style="display:block;margin:0 auto 4px;width:180px;max-width:60%"><h2>สมัครใช้งาน</h2><label for="sr">คุณคือ</label><select id="sr" onchange="$('#sty').style.display=this.value==='carrier'?'block':'none'"><option value="customer">ลูกค้า (ลงงานขนส่ง)</option><option value="carrier">ผู้ขนส่ง (เสนอราคา)</option></select>
   <label for="sn">ชื่อ</label><input id="sn" value="${esc(ME.name || '')}"><label for="sp">เบอร์โทร</label><input id="sp" inputmode="tel" placeholder="08x-xxx-xxxx">
   <div id="sty" style="display:none"><label for="st">ประเภทผู้ขนส่ง</label><select id="st"><option value="individual">เจ้าของรถอิสระ</option><option value="company">บริษัทขนส่ง</option></select></div>
   <div class="row" style="margin-top:12px"><input type="checkbox" id="sk"><label for="sk" class="m" style="margin:0">ยอมรับเงื่อนไขการใช้งาน ไม่ขนของผิดกฎหมายหรือวัตถุอันตราย และผู้ขนส่งไม่รับงานเกินพิกัดรถ</label></div>
@@ -276,7 +292,7 @@ V.pay = async () => {
   const j = (await api('/api/my/jobs')).find((x) => x.id === PAYID);
   const back = `<button class="b2" onclick="show('jobs')">กลับไปงานของฉัน</button>`;
   if (!j || !['pending', 'verifying'].includes(j.pay_status)) return `<div class="c"><b>ไม่มีรายการที่ต้องชำระ</b>${back}</div>`;
-  const head = `<div class="qbh"><div class="logo">Q</div><div><b>QuickBid</b><small>ชำระค่าจองงาน</small></div></div>`;
+  const head = `<div class="qbh"><div class="logo"><img src="logo-mark.png" alt="QuickBid"></div><div><b>QuickBid</b><small>ชำระค่าจองงาน</small></div></div>`;
   if (j.pay_status === 'verifying') return `<div class="c" style="padding:0;overflow:hidden">${head}<div style="padding:16px"><h2>ส่งสลิปแล้ว</h2><div class="m">ทีมงานกำลังตรวจสอบยอด ${baht(j.fee_amount)} เมื่อผ่านแล้วระบบจะเปิดช่องทางติดต่อผู้ขนส่งให้ทันที</div><button class="btn" onclick="refresh()">ตรวจสอบสถานะ</button>${back}</div></div>`;
   return `<div class="c" style="padding:0;overflow:hidden">${head}<div style="padding:16px">
    <div class="m" style="text-align:center">ค่าจองงาน 3% (ยอดที่ต้องชำระ)</div><div class="amt">${baht(j.fee_amount)}</div>
@@ -330,8 +346,19 @@ V.noti = async () => {
   return `<h2>แจ้งเตือน</h2><div class="m">ข้อความสำคัญจะส่งไปที่ LINE ด้วย ถ้ายังไม่ได้รับ ให้เพิ่ม LINE Official Account ของ QuickBid เป็นเพื่อน</div>` + (r.items.map((i) => `<div class="c ${i.read ? '' : 'hl'}"><div>${esc(i.message)}</div><div class="m">${fmt(ts(i.sent_at))}</div></div>`).join('') || '<div class="c m">ยังไม่มีแจ้งเตือน</div>');
 };
 // ----- ติดต่อ / เงื่อนไข -----
-V.help = async () => `<div class="c"><h2>ติดต่อเรา</h2><div class="r"><span>LINE Official</span><b>[@107burfr]</b></div><div class="r"><span>โทร</span><b>[097-935-5261]</b></div><div class="r"><span>เวลาทำการ</span><b>[จ.-ศ. 09:00 น.-17:00 น.]</b></div><div class="m">แจ้งปัญหางาน เช่น ผู้ขนส่งไม่มารับงาน น้ำหนักไม่ตรง หรือไม่ได้รับเงินจากลูกค้า พร้อมรูปหลักฐาน</div></div>
+const installCard = () => {
+  const standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone, inLine = typeof liff !== 'undefined' && CFG.LIFF_ID && liff.isInClient && liff.isInClient(), ios = /iPhone|iPad|iPod/.test(navigator.userAgent);
+  let body;
+  if (standalone) body = '<div class="m">ติดตั้งแอปนี้บนเครื่องแล้ว</div>';
+  else if (inLine) body = '<div class="m">เปิดในเบราว์เซอร์ของเครื่องก่อน จึงจะติดตั้งได้ (ข้างในแอป LINE ติดตั้งไม่ได้)</div><button class="b2" onclick="liff.openWindow({ url: location.href.split(\'#\')[0], external: true })">เปิดในเบราว์เซอร์</button>';
+  else if (DEFER) body = '<button class="btn" onclick="installApp()">ติดตั้งแอปลงมือถือ</button>';
+  else if (ios) body = '<div class="m">เปิดหน้านี้ใน Safari แล้วแตะปุ่มแชร์ เลือก เพิ่มลงในหน้าจอโฮม</div>';
+  else body = '<div class="m">เปิดเมนูของเบราว์เซอร์ (จุดสามจุด) แล้วเลือก ติดตั้งแอป หรือ เพิ่มลงในหน้าจอหลัก</div>';
+  return `<div class="c"><h2>ติดตั้งแอปบนมือถือ</h2>${body}<div class="m" style="margin-top:8px">ต้องเข้าสู่ระบบด้วย LINE ทุกครั้ง และข้อความแจ้งเตือนจะส่งทาง LINE ให้เพิ่ม LINE Official Account ของ QuickBid เป็นเพื่อนไว้ ส่วนในแอปดูแจ้งเตือนได้ที่แท็บ แจ้งเตือน</div></div>`;
+};
+const installApp = async () => { if (!DEFER) return; DEFER.prompt(); await DEFER.userChoice; DEFER = null; refresh(); };
+V.help = async () => installCard() + `<div class="c"><h2>ติดต่อเรา</h2><div class="r"><span>LINE Official</span><b>[@107burfr]</b></div><div class="r"><span>โทร</span><b>[097-935-5261]</b></div><div class="r"><span>เวลาทำการ</span><b>[จ.-ศ. 09:00 น.-17:00 น.]</b></div><div class="m">แจ้งปัญหางาน เช่น ผู้ขนส่งไม่มารับงาน น้ำหนักไม่ตรง หรือไม่ได้รับเงินจากลูกค้า พร้อมรูปหลักฐาน</div></div>
  <div class="c"><h2>ค่าจองงาน 3%</h2><div class="m">ค่าจองงานคือค่าบริการแพลตฟอร์มที่ลูกค้าชำระตอนเลือกผู้ขนส่ง (พร้อมเพย์ QR เท่านั้น ไม่รับบัตรเครดิต) แล้วส่งสลิปให้ทีมงานตรวจสอบ และเป็นส่วนหนึ่งของราคารวมที่ตกลง ส่วนที่เหลือลูกค้าจ่ายให้ผู้ขนส่งโดยตรง</div></div>
- <div class="c"><h2>เงื่อนไขการคืนค่าจองงาน</h2><b>คืนเต็มจำนวน</b><div class="m">ผู้ขนส่งไม่มารับงานตามนัดหรือยกเลิก · รถไม่ตรงกับที่เสนอ · ชำระซ้ำหรือระบบผิดพลาด</div><b>พิจารณาเป็นรายกรณี</b><div class="m">ลูกค้ายกเลิกก่อนเวลารับของนานพอ [กำหนดชั่วโมง] ชม. · ข้อมูลงานจริงต่างจากที่ลงไว้มาก</div><b>ไม่คืน</b><div class="m">ลูกค้ายกเลิกกระชั้นชิด · ไม่มีผู้รับ-ส่งตามนัดหรือให้ข้อมูลไม่ถูกต้อง · งานสำเร็จแล้ว</div><div class="m" style="margin-top:8px">ขั้นตอน: กดขอคืนในหน้างาน → ทีมงานตรวจสอบภายใน [กำหนดวันทำการ] วัน → คืนเข้าพร้อมเพย์ภายใน [กำหนดวัน] วัน · ไม่รวมความเสียหายของสินค้า ซึ่งตกลงกับผู้ขนส่งโดยตรง</div></div>`;
+ <div class="c"><h2>เงื่อนไขการคืนค่าจองงาน</h2><b>คืนเต็มจำนวน</b><div class="m">ผู้ขนส่งไม่มารับงานตามนัดหรือยกเลิก · รถไม่ตรงกับที่เสนอ · ชำระซ้ำหรือระบบผิดพลาด</div><b>พิจารณาเป็นรายกรณี</b><div class="m">ลูกค้ายกเลิกก่อนเวลารับของนานพอ [24ชั่วโมง] ชม. · ข้อมูลงานจริงต่างจากที่ลงไว้มาก</div><b>ไม่คืน</b><div class="m">ลูกค้ายกเลิกกระชั้นชิด · ไม่มีผู้รับ-ส่งตามนัดหรือให้ข้อมูลไม่ถูกต้อง · งานสำเร็จแล้ว</div><div class="m" style="margin-top:8px">ขั้นตอน: กดขอคืนในหน้างาน → ทีมงานตรวจสอบภายใน [3 วันทำการ] วัน → คืนเข้าพร้อมเพย์ภายใน [7] วัน · ไม่รวมความเสียหายของสินค้า ซึ่งตกลงกับผู้ขนส่งโดยตรง</div></div>`;
 boot();
 </script></body></html>
