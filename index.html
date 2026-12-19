@@ -31,6 +31,8 @@ input[type=checkbox]{width:auto;min-height:0}.row{display:flex;gap:8px;align-ite
 .qbh{background:#12263F;color:#fff;border-radius:12px 12px 0 0;padding:16px;display:flex;gap:12px;align-items:center}.logo{width:48px;height:48px;border-radius:12px;background:#fff;display:flex;align-items:center;justify-content:center;padding:4px;flex:0 0 auto}.logo img{max-width:100%;max-height:100%;display:block}
 header .logo{width:38px;height:38px;padding:3px}.hb{display:flex;align-items:center;gap:10px}
 .qbh b{font-size:20px}.qbh small{display:block;opacity:.85}.qrbox{background:#fff;border:3px solid #F59E0B;border-radius:14px;padding:12px;margin:12px auto;max-width:300px}.amt{font-size:34px;font-weight:700;text-align:center}.stp{display:flex;gap:10px;padding:5px 0}.stp b{flex:0 0 26px;height:26px;border-radius:13px;background:#F59E0B;color:#12263F;text-align:center;line-height:26px;font-size:14px}
+.vph{display:block;width:100%;max-height:190px;object-fit:contain;border-radius:10px;background:var(--line);margin:6px 0;cursor:zoom-in}
+.bar{height:10px;border-radius:5px;background:var(--navy);min-width:2px}.bar.a{background:#F59E0B}
 #toast{position:fixed;left:12px;right:12px;bottom:76px;background:#12263F;color:#fff;padding:12px;border-radius:10px;display:none;z-index:9}
 button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid #2F6FEB;outline-offset:2px}
 </style></head><body>
@@ -119,8 +121,8 @@ const L = {
   doc: { id_card: 'บัตรประชาชน', selfie: 'เซลฟี่ถือบัตร', license: 'ใบขับขี่', registration: 'เล่มทะเบียนรถ', vehicle_photo: 'รูปรถ (เห็นทะเบียน)', insurance: 'ประกันสินค้า (ไม่บังคับ)' },
   ds: { pending: 'รอตรวจ', approved: 'ผ่าน', rejected: 'ต้องแก้ไข', expired: 'หมดอายุ' },
 };
-const WEIGHTS = [[0, 500, 'ไม่ถึง 500 กก.'], [500, 1000, '0.5–1 ตัน'], [1000, 3000, '1–3 ตัน'], [3000, 6000, '3–6 ตัน'], [6000, 10000, '6–10 ตัน'], [10000, 15000, 'เกิน 10 ตัน']];
-const ERR = { not_verified: 'ต้องยืนยันตัวตนให้ครบก่อน (แท็บยืนยันตัวตน)', vehicle_too_small: 'รถคันนี้บรรทุกไม่ถึงน้ำหนักงาน', edit_limit: 'แก้ราคาครบ 2 ครั้งแล้ว', auction_closed: 'ปิดประมูลแล้ว', not_closed: 'ยังเปิดประมูลอยู่', bad_vehicle: 'เลือกรถที่ผ่านการยืนยัน', vehicle_type_not_allowed: 'งานนี้ไม่รับรถประเภทนี้', body_type_not_allowed: 'งานนี้ต้องการตัวถังอีกแบบ', already_reviewed: 'รีวิวไปแล้ว', missing_fields: 'กรอกข้อมูลให้ครบ', bad_times: 'เวลาปิดประมูลต้องอยู่ก่อนเวลารับของ', reason_required: 'ใส่เหตุผล', too_large: 'ไฟล์ใหญ่เกิน 5 MB', bad_file_type: 'รับเฉพาะรูปหรือ PDF', forbidden: 'ไม่มีสิทธิ์', failed: 'เชื่อมต่อเซิร์ฟเวอร์ไม่ได้' };
+const kgText = (n) => (n >= 1000 ? (n / 1000).toLocaleString('th-TH', { maximumFractionDigits: 2 }) + ' ตัน' : Number(n).toLocaleString('th-TH') + ' กก.');
+const ERR = { has_bids: 'งานนี้มีผู้เสนอราคาแล้ว เปิดประมูลใหม่ไม่ได้', pickup_too_soon: 'เวลารับของใกล้เกินไปสำหรับเวลาปิดประมูลนี้ ให้ยกเลิกแล้วลงงานใหม่', cannot_cancel: 'ยกเลิกไม่ได้แล้ว (เลือกผู้ชนะไปแล้วหรืองานจบแล้ว)', cannot_reopen: 'เปิดประมูลใหม่ไม่ได้ในสถานะนี้', bad_hours: 'เลือกเวลา 1 ถึง 72 ชั่วโมง', account_suspended: 'บัญชีนี้ถูกระงับการใช้งาน', cannot_change_self: 'แก้ไขบัญชีของตัวเองไม่ได้', has_active_work: 'ผู้ใช้นี้ยังมีงานหรือราคาที่เสนอค้างอยู่ รอให้จบก่อน', last_admin: 'ต้องเหลือแอดมินอย่างน้อย 1 คน', note_required: 'ใส่เหตุผลหรือบันทึก', already_open: 'มีเรื่องร้องเรียนที่ยังไม่ปิดสำหรับงานนี้แล้ว', job_not_disputable: 'งานนี้ยังร้องเรียนไม่ได้', bad_category: 'เลือกหัวข้อเรื่อง', bad_description: 'ใส่รายละเอียดอย่างน้อย 5 ตัวอักษร (ไม่เกิน 1,000)', resolved: 'เรื่องนี้ปิดแล้ว', bad_outcome: 'เลือกผลการตัดสิน', image_required: 'ไฟล์นี้ต้องเป็นรูปภาพ', too_many_files: 'แนบรูปได้ไม่เกิน 10 รูป', bad_fee_percent: 'อัตราค่าจองต้องอยู่ระหว่าง 0 ถึง 30', bad_min_fee: 'ค่าขั้นต่ำต้องอยู่ระหว่าง 0 ถึง 10,000', bad_pay_window: 'เวลาชำระต้องอยู่ระหว่าง 5 ถึง 1,440 นาที', bad_message: 'ข้อความต้องไม่ว่างและไม่เกิน 500 ตัวอักษร', bad_weight: 'น้ำหนักต้องเป็นตัวเลขมากกว่า 0 และไม่เกิน 500 ตัน', not_verified: 'ต้องยืนยันตัวตนให้ครบก่อน (แท็บยืนยันตัวตน)', vehicle_too_small: 'รถคันนี้บรรทุกไม่ถึงน้ำหนักงาน', edit_limit: 'แก้ราคาครบ 2 ครั้งแล้ว', auction_closed: 'ปิดประมูลแล้ว', not_closed: 'ยังเปิดประมูลอยู่', bad_vehicle: 'เลือกรถที่ผ่านการยืนยัน', vehicle_type_not_allowed: 'งานนี้ไม่รับรถประเภทนี้', body_type_not_allowed: 'งานนี้ต้องการตัวถังอีกแบบ', already_reviewed: 'รีวิวไปแล้ว', missing_fields: 'กรอกข้อมูลให้ครบ', bad_times: 'เวลาปิดประมูลต้องอยู่ก่อนเวลารับของ', reason_required: 'ใส่เหตุผล', too_large: 'ไฟล์ใหญ่เกิน 5 MB', bad_file_type: 'รับเฉพาะรูปหรือ PDF', forbidden: 'ไม่มีสิทธิ์', failed: 'เชื่อมต่อเซิร์ฟเวอร์ไม่ได้' };
 let NOTI_N = 0, AJS = 'open', AJID, TOKEN, ME, CONF = { fee_rate: 0.03, min_fee: 0, pay_name: '' }, tab, EXP = {}, PAYID;
 const fee = (p) => Math.max(Math.round(p * CONF.fee_rate), CONF.min_fee), baht = (n) => '฿' + Number(n).toLocaleString('th-TH');
 const fmt = (d) => new Date(d).toLocaleString('th-TH', { dateStyle: 'medium', timeStyle: 'short' });
@@ -151,13 +153,18 @@ async function boot() {
 async function load() {
   ME = await api('/api/me');
   if (ME.signup_required) return signupView();
+  if (ME.user.status && ME.user.status !== 'active') { $('#nav').innerHTML = ''; $('#who').textContent = ''; $('#app').innerHTML = `<div class="c no"><h2>บัญชีถูกระงับการใช้งาน</h2><div>${esc(ME.user.status_note || '')}</div><div class="m">ติดต่อทีมงานผ่าน LINE Official Account เพื่อสอบถามหรืออุทธรณ์</div></div>`; return; }
   $('#who').textContent = ME.user.display_name + ' · ' + { customer: 'ลูกค้า', carrier: 'ผู้ขนส่ง', admin: 'แอดมิน' }[ME.user.role];
-  const tabs = { customer: [['new', 'ลงงาน'], ['jobs', 'งานของฉัน'], ['noti', 'แจ้งเตือน'], ['help', 'ติดต่อ']], carrier: [['market', 'ตลาดงาน'], ['mybids', 'งานที่เสนอ'], ['verify', 'ยืนยัน'], ['noti', 'แจ้งเตือน'], ['help', 'ติดต่อ']], admin: [['admin', 'แอดมิน'], ['ajobs', 'งานทั้งหมด'], ['noti', 'แจ้งเตือน'], ['help', 'ติดต่อ']] }[ME.user.role];
+  const tabs = { customer: [['new', 'ลงงาน'], ['jobs', 'งานของฉัน'], ['noti', 'แจ้งเตือน'], ['help', 'ติดต่อ']], carrier: [['market', 'ตลาดงาน'], ['mybids', 'งานที่เสนอ'], ['verify', 'ยืนยัน'], ['noti', 'แจ้งเตือน'], ['help', 'ติดต่อ']], admin: [['admin', 'คิวงาน'], ['ajobs', 'งาน'], ['stats', 'สถิติ'], ['users', 'ผู้ใช้'], ['settings', 'ตั้งค่า'], ['noti', 'แจ้งเตือน']] }[ME.user.role];
   window.TABS = tabs; show(tabs[0][0]);
 }
 function nav() { $('#nav').innerHTML = TABS.map(([k, n]) => `<button class="${k === tab ? 'on' : ''}" aria-current="${k === tab}" onclick="show('${k}')">${n}${k === 'noti' && NOTI_N ? ' (' + NOTI_N + ')' : ''}</button>`).join(''); }
 async function show(t) { clearInterval(window.CDT); tab = t; nav(); await act(async () => { $('#app').innerHTML = await V[t](); if (V['after_' + t]) V['after_' + t](); window.scrollTo(0, 0); }); if (t !== 'noti') loadNoti(); }
 const refresh = () => show(tab);
+const PCT = () => +(CONF.fee_rate * 100).toFixed(2);
+const OVERLOAD = 'การบรรทุกเกินพิกัดเป็นความรับผิดชอบของผู้ขนส่งตามกฎหมายขนส่ง ผู้ขนส่งต้องตรวจน้ำหนักสินค้าและพิกัดรถของตนเองก่อนเสนอราคา';
+const waitText = (since) => { const m = Math.max(0, Math.floor((Date.now() - new Date(since)) / 60000)); return m < 60 ? m + ' นาที' : m < 1440 ? Math.floor(m / 60) + ' ชม.' : Math.floor(m / 1440) + ' วัน'; };
+async function hydrate() { await Promise.all([...document.querySelectorAll('img[data-src]')].map(async (im) => { try { im.src = URL.createObjectURL(await api(im.dataset.src)); } catch { im.replaceWith(Object.assign(document.createElement('div'), { className: 'm', textContent: 'ไม่มีรูป' })); } im.removeAttribute('data-src'); })); }
 const loadNoti = async () => { try { NOTI_N = (await api('/api/notifications')).unread; nav(); } catch {} };
 const ts = (s) => (/Z$|\+/.test(s) ? s : s.replace(' ', 'T') + 'Z');
 
@@ -178,7 +185,7 @@ const V = {};
 // ----- ลูกค้า: ลงงาน -----
 V.new = async () => `<div class="c"><h2>ลงงานขนส่ง</h2>
  <label for="cg">ขนอะไร</label><select id="cg">${Object.entries(L.cargo).map(([k, v]) => `<option value="${k}">${v}</option>`).join('')}</select>
- <label for="wt">น้ำหนักโดยประมาณ</label><select id="wt">${WEIGHTS.map((w, i) => `<option value="${i}" ${i === 2 ? 'selected' : ''}>${w[2]}</option>`).join('')}</select>
+ <label for="wv">น้ำหนักสินค้า (กรอกตัวเลขเอง)</label><div class="row"><input id="wv" inputmode="decimal" placeholder="เช่น 2.5" style="flex:1"><select id="wu" aria-label="หน่วยน้ำหนัก" style="width:96px"><option value="1000" selected>ตัน</option><option value="1">กก.</option></select></div>
  <label for="op">ต้นทาง (จังหวัด)</label><input id="op" placeholder="ชลบุรี"><label for="od">ที่อยู่รับของละเอียด (ผู้ขนส่งเห็นหลังคุณชำระค่าจองงาน)</label><input id="od">
  <label for="dp">ปลายทาง (จังหวัด)</label><input id="dp" placeholder="ขอนแก่น"><label for="dd">ที่อยู่ส่งของละเอียด</label><input id="dd">
  <label for="cn">ชื่อผู้ติดต่อ</label><input id="cn" value="${esc(ME.user.display_name)}"><label for="cp">เบอร์ผู้ติดต่อ</label><input id="cp" inputmode="tel" value="${esc(ME.user.phone || '')}">
@@ -187,10 +194,10 @@ V.new = async () => `<div class="c"><h2>ลงงานขนส่ง</h2>
  <label for="bt">ตัวถัง</label><select id="bt"><option value="">ไม่ระบุ</option><option value="box">ตู้ทึบ</option><option value="open">คอก</option></select>
  <label for="nt">รายละเอียดเพิ่ม (ไม่บังคับ)</label><input id="nt"><button class="btn" onclick="postJob()">ลงงาน</button></div>`;
 const postJob = () => act(async () => {
-  const w = WEIGHTS[+$('#wt').value], pk = $('#pk').value; if (!pk) throw new Error('missing_fields');
+  const kg = Math.round(parseFloat(String($('#wv').value).replace(/,/g, '')) * +$('#wu').value), pk = $('#pk').value; if (!pk) throw new Error('missing_fields'); if (!(kg > 0)) throw new Error('ใส่น้ำหนักเป็นตัวเลขมากกว่า 0');
   const pickup = new Date(pk), close = new Date(Date.now() + +$('#cl').value * 3600e3);
   const vt = [...document.querySelectorAll('.vt:checked')].map((x) => x.value); if (!vt.length) throw new Error('เลือกรถอย่างน้อย 1 แบบ');
-  await api('/api/jobs', { json: { cargo_type: $('#cg').value, cargo_note: $('#nt').value, weight_kg_min: w[0], weight_kg_max: w[1], origin_province: $('#op').value.trim(), origin_detail: $('#od').value, dest_province: $('#dp').value.trim(), dest_detail: $('#dd').value, contact_name: $('#cn').value, contact_phone: $('#cp').value, pickup_at: pickup.toISOString(), bid_close_at: close.toISOString(), allowed_vehicle_types: vt, required_body_type: $('#bt').value || null } });
+  await api('/api/jobs', { json: { cargo_type: $('#cg').value, cargo_note: $('#nt').value, weight_kg: kg, origin_province: $('#op').value.trim(), origin_detail: $('#od').value, dest_province: $('#dp').value.trim(), dest_detail: $('#dd').value, contact_name: $('#cn').value, contact_phone: $('#cp').value, pickup_at: pickup.toISOString(), bid_close_at: close.toISOString(), allowed_vehicle_types: vt, required_body_type: $('#bt').value || null } });
   toast('ลงงานแล้ว'); show('jobs');
 });
 
@@ -205,20 +212,22 @@ const sendReview = (id) => act(async () => { await api(`/api/jobs/${id}/review`,
 V.jobs = async () => {
   const jobs = await api('/api/my/jobs');
   const cards = await Promise.all(jobs.map(async (j) => {
-    let x = `<div class="c"><div class="r"><b>${L.cargo[j.cargo_type]} · ≤${(j.weight_kg_max / 1000).toLocaleString('th-TH')} ตัน</b>${badge(L.st[j.status], j.status === 'done' ? 'ok' : j.status === 'cancelled' ? 'no' : '')}</div><div class="m">${route(j)} · รับของ ${fmt(j.pickup_at)}</div>`;
+    let x = `<div class="c"><div class="r"><b>${L.cargo[j.cargo_type]} · ~${kgText(j.weight_kg_max)}</b>${badge(L.st[j.status], j.status === 'done' ? 'ok' : j.status === 'cancelled' ? 'no' : '')}</div><div class="m">${route(j)} · รับของ ${fmt(j.pickup_at)}</div>`;
     if (j.status === 'open' || j.status === 'closed') {
       x += `<div class="m">ปิดประมูล ${fmt(j.bid_close_at)} · ผู้เสนอราคา ${j.bid_count} ราย (เห็นเฉพาะคุณ)</div><button class="b2" onclick="toggle(${j.id})">${EXP[j.id] ? 'ซ่อน' : 'ดู'}ราคาที่เสนอ</button>`;
       if (EXP[j.id]) {
         const r = await api(`/api/jobs/${j.id}/bids`), closed = r.job_status === 'closed' || new Date(j.bid_close_at) <= new Date();
-        x += (r.bids.length ? r.bids.map((b, i) => `<div class="c"><div class="r"><b><a href="#" onclick="event.preventDefault();profile(${b.carrier_id})">${esc(b.carrier_name)}</a> ${b.verify_level !== 'none' ? badge('ยืนยันแล้ว', 'ok') : ''}</b>${i === 0 ? badge('ต่ำสุด', 'ok') : ''}</div><div class="m">${L.veh[b.vehicle_type]} ${L.body[b.body_type]} · ★ ${b.rating_avg ?? '-'} (${b.rating_count}) · ${b.jobs_done} งาน · ไม่มารับงาน ${b.no_show_count}</div><div class="r"><span class="big">${baht(b.amount_total)}</span><span class="m">ค่าจองงาน ${baht(b.booking_fee)}</span></div>${closed ? `<button class="btn" onclick="award(${j.id},${b.bid_id})">เลือกรายนี้</button>` : ''}</div>`).join('') : '<div class="m">ยังไม่มีผู้เสนอราคา</div>') + (closed ? '' : '<div class="m">เลือกผู้ชนะได้เมื่อปิดประมูล</div>');
+        x += (r.bids.length ? r.bids.map((b, i) => `<div class="c"><div class="r"><b><a href="#" onclick="event.preventDefault();profile(${b.carrier_id})">${esc(b.carrier_name)}</a> ${b.verify_level !== 'none' ? badge('ยืนยันแล้ว', 'ok') : ''}</b>${i === 0 ? badge('ต่ำสุด', 'ok') : ''}</div>${b.has_photo ? `<img data-src="/api/jobs/${j.id}/bids/${b.bid_id}/photo" class="vph" alt="รูปรถของ ${esc(b.carrier_name)}" onclick="if(this.src)window.open(this.src)">` : '<div class="m">ยังไม่มีรูปรถ</div>'}<div class="m">${L.veh[b.vehicle_type]} ${L.body[b.body_type]} · ★ ${b.rating_avg ?? '-'} (${b.rating_count}) · ${b.jobs_done} งาน · ไม่มารับงาน ${b.no_show_count}</div><div class="r"><span class="big">${baht(b.amount_total)}</span><span class="m">ค่าจองงาน ${baht(b.booking_fee)}</span></div>${closed ? `<button class="btn" onclick="award(${j.id},${b.bid_id})">เลือกรายนี้</button>` : ''}</div>`).join('') : '<div class="m">ยังไม่มีผู้เสนอราคา</div>') + (closed ? '' : '<div class="m">เลือกผู้ชนะได้เมื่อปิดประมูล</div>');
       }
     }
+    if (['open', 'closed'].includes(j.status)) x += `<div class="c"><div><b>จัดการงานนี้</b></div>${j.bid_count === 0 ? `<div class="m">ยังไม่มีผู้เสนอราคา เปิดประมูลใหม่เพื่อรอให้มีคนเสนอราคาได้</div><div class="row"><select id="rh${j.id}" aria-label="เวลาเปิดประมูล" style="flex:1"><option value="3">3 ชม.</option><option value="6" selected>6 ชม.</option><option value="24">24 ชม.</option></select><button class="b2" style="margin:0" onclick="reopen(${j.id})">${j.status === 'open' ? 'ต่อเวลาประมูล' : 'เปิดประมูลใหม่'}</button></div>` : ''}<button class="b2" onclick="cancelJob(${j.id})">ยกเลิกงานนี้</button></div>`;
     if (j.status === 'awarded' && ['pending', 'verifying'].includes(j.pay_status)) x += `<div class="c hl"><b>ค่าจองงาน ${baht(j.fee_amount)}</b><div class="m">ราคาที่ตกลง ${baht(j.job_price)} · ส่วนที่เหลือ ${baht(j.carrier_collect_amount)} จ่ายผู้ขนส่งโดยตรง</div>${j.pay_status === 'verifying' ? '<div class="m">ส่งสลิปแล้ว ทีมงานกำลังตรวจสอบ</div>' : `<div class="m">ชำระภายใน ${fmt(j.due_at)}</div>`}${j.slip_note ? `<div class="m">สลิปไม่ผ่าน: ${esc(j.slip_note)}</div>` : ''}<button class="btn" onclick="PAYID=${j.id};show('pay')">${j.pay_status === 'verifying' ? 'ดูสถานะการชำระเงิน' : 'ไปหน้าชำระเงิน'}</button></div>`;
     if (j.status === 'in_progress' || j.status === 'done') {
       const c = await api(`/api/jobs/${j.id}/contact`).catch(() => null);
       if (c) x += `<div class="c hl"><div class="r"><span>ผู้ขนส่ง</span><b>${esc(c.carrier_name)}</b></div><div class="r"><span>เบอร์ผู้ขนส่ง</span><b>${esc(c.carrier_phone || '-')}</b></div><div class="r"><span>จ่ายผู้ขนส่งโดยตรง</span><b>${baht(c.customer_pays_carrier)}</b></div></div>`;
     }
     if (j.status === 'in_progress') x += `<button class="btn" onclick="complete(${j.id})">ยืนยันรับของ</button><button class="b2" onclick="refund(${j.id})">ขอคืนค่าจองงาน</button>`;
+    if (['in_progress', 'done'].includes(j.status)) x += `<button class="b2" onclick="DJOB=${j.id};show('dnew')">เปิดเรื่องร้องเรียน</button>`;
     if (j.pay_status === 'refund_requested') x += `<div class="m">ส่งคำขอคืนค่าจองแล้ว ทีมงานกำลังตรวจสอบ</div>`;
     if (j.status === 'done' && !j.reviewed) x += reviewForm(j.id, CT);
     return x + '</div>';
@@ -231,37 +240,42 @@ const complete = (j) => act(async () => { if (!confirm('ยืนยันว่
 const refund = (j) => act(async () => { const r = prompt('เหตุผลที่ขอคืนค่าจองงาน'); if (!r) return; await api(`/api/jobs/${j}/refund-request`, { json: { reason: r } }); toast('ส่งคำขอแล้ว'); refresh(); });
 const profile = (id) => act(async () => {
   const p = await api(`/api/carriers/${id}/profile`);
-  alert(`${p.name}${p.verify_level !== 'none' ? ' (ยืนยันแล้ว)' : ''}\n★ ${p.rating_avg ?? '-'} จาก ${p.rating_count} รีวิว · ${p.jobs_done} งานสำเร็จ · ไม่มารับงาน ${p.no_show_count}\nรถ: ${p.vehicles.map((v) => `${L.veh[v.vehicle_type]} ${L.body[v.body_type]} ${v.max_load_kg} กก.`).join(', ') || '-'}\n\nรีวิวล่าสุด:\n${p.recent_reviews.map((r) => '★'.repeat(r.score) + ' ' + (r.comment || '')).join('\n') || '-'}`);
+  alert(`${p.name}${p.verify_level !== 'none' ? ' (ยืนยันแล้ว)' : ''}\n★ ${p.rating_avg ?? '-'} จาก ${p.rating_count} รีวิว · ${p.jobs_done} งานสำเร็จ · ไม่มารับงาน ${p.no_show_count}\nรถ: ${p.vehicles.map((v) => `${L.veh[v.vehicle_type]} ${L.body[v.body_type]}`).join(', ') || '-'}\n\nรีวิวล่าสุด:\n${p.recent_reviews.map((r) => '★'.repeat(r.score) + ' ' + (r.comment || '')).join('\n') || '-'}`);
 });
 
 // ----- ผู้ขนส่ง: ตลาดงาน -----
 V.market = async () => {
-  let jobs, vs;
-  try { [jobs, vs] = await Promise.all([api('/api/jobs'), api('/api/vehicles')]); }
-  catch (e) { if (e.message === 'not_verified') return `<div class="c hl"><b>ยังเสนอราคาไม่ได้</b><div class="m">ต้องยืนยันตัวตนและเอกสารรถให้ผ่านก่อน</div><button class="btn" onclick="show('verify')">ไปยืนยันตัวตน</button></div>`; throw e; }
-  const ok = vs.filter((v) => v.verify_status === 'approved');
-  window.VOK = ok;
-  return `<h2>งานที่เปิดประมูล</h2><button class="b2" onclick="refresh()">รีเฟรช</button>` + (jobs.map((j) => `<div class="c"><div class="r"><b>${L.cargo[j.cargo_type]} · ${j.weight_kg_min / 1000}–${j.weight_kg_max / 1000} ตัน</b>${badge('ปิด ' + fmt(j.bid_close_at))}</div><div class="m">${route(j)} · รับของ ${fmt(j.pickup_at)}${j.required_body_type ? ' · ' + L.body[j.required_body_type] : ''}</div>${j.cargo_note ? `<div class="m">${esc(j.cargo_note)}</div>` : ''}<div class="m">ที่อยู่ละเอียดเปิดหลังลูกค้าชำระค่าจองงาน</div>
-   <label for="p${j.id}">ราคาที่เสนอ (บาท) รวมทุกอย่าง${j.my_bid ? ` · ราคาของคุณ ${baht(j.my_bid)}` : ''}</label><input id="p${j.id}" inputmode="numeric" value="${j.my_bid ?? ''}" oninput="calc(${j.id})">
-   <label for="v${j.id}">รถที่ใช้</label><select id="v${j.id}">${ok.filter((v) => v.max_load_kg >= j.weight_kg_max).map((v) => `<option value="${v.id}">${L.veh[v.vehicle_type]} ${L.body[v.body_type]} · ${esc(v.plate_no)}</option>`).join('')}</select>
-   <div class="c hl" id="bk${j.id}"></div><div class="m">ราคาเป็นความลับ ไม่มีผู้ขนส่งรายอื่นเห็น · แก้ได้ 2 ครั้ง</div><button class="btn" onclick="bid(${j.id})">${j.my_bid ? 'แก้ราคา' : 'ยืนยันราคา'}</button></div>`).join('') || '<div class="c m">ยังไม่มีงานที่รถของคุณรับได้</div>');
+  const warn = `<div class="c hl m">⚠ ${OVERLOAD}</div>`;
+  let jobs; const [vs, me] = await Promise.all([api('/api/vehicles'), api('/api/me')]);
+  try { jobs = await api('/api/jobs'); } catch (e) { if (e.message !== 'not_verified') throw e; jobs = null; }
+  if (jobs === null) return `<div class="c hl"><b>ต้องยืนยันตัวตนและรถก่อนจึงจะเห็นงาน</b><div class="m">อัปโหลดบัตร ใบขับขี่ และเอกสารรถให้แอดมินตรวจ เมื่อผ่านแล้วจะเห็นงานที่เปิดประมูลทุกงาน</div><button class="btn" onclick="show('verify')">ไปยืนยันตัวตน</button></div>` + warn;
+  const verified = true, ok = vs.filter((v) => v.verify_status === 'approved');
+  return warn + `<h2>งานที่เปิดประมูล</h2><button class="b2" onclick="refresh()">รีเฟรช</button>` + (jobs.map((j) => {
+    const allowed = JSON.parse(j.allowed_vehicle_types || '[]'), usable = ok.filter((v) => allowed.includes(v.vehicle_type) && (!j.required_body_type || j.required_body_type === v.body_type));
+    const need = allowed.map((t) => L.veh[t]).join(' / ') + (j.required_body_type ? ' · ' + L.body[j.required_body_type] : '');
+    const form = !verified ? '' : usable.length ? `<label for="p${j.id}">ราคาที่เสนอ (บาท) รวมทุกอย่าง${j.my_bid ? ` · ราคาของคุณ ${baht(j.my_bid)}` : ''}</label><input id="p${j.id}" inputmode="numeric" value="${j.my_bid ?? ''}" oninput="calc(${j.id})">
+   <label for="v${j.id}">รถที่ใช้</label><select id="v${j.id}">${usable.map((v) => `<option value="${v.id}">${L.veh[v.vehicle_type]} ${L.body[v.body_type]} · ${esc(v.plate_no)}</option>`).join('')}</select>
+   <div class="c hl" id="bk${j.id}"></div><div class="m">ราคาเป็นความลับ ไม่มีผู้ขนส่งรายอื่นเห็น · แก้ได้ 2 ครั้ง</div><div class="m">⚠ ${OVERLOAD}</div><button class="btn" onclick="bid(${j.id})">${j.my_bid ? 'แก้ราคา' : 'ยืนยันราคา'}</button>` : `<div class="m">งานนี้ลูกค้าต้องการรถ ${esc(need)} ซึ่งไม่ตรงกับรถที่ยืนยันแล้วของคุณ</div>`;
+    return `<div class="c"><div class="r"><b>${L.cargo[j.cargo_type]} · ~${kgText(j.weight_kg_max)}</b>${badge('ปิด ' + fmt(j.bid_close_at))}</div><div class="m">${route(j)} · รับของ ${fmt(j.pickup_at)}</div><div class="m">รถที่ลูกค้าต้องการ: ${esc(need)}</div>${j.cargo_note ? `<div class="m">${esc(j.cargo_note)}</div>` : ''}<div class="m">ที่อยู่ละเอียดเปิดหลังลูกค้าชำระค่าจองงาน</div>${form}</div>`;
+  }).join('') || '<div class="c m">ยังไม่มีงานที่เปิดประมูล</div>');
 };
 V.after_market = () => document.querySelectorAll('[id^=p]').forEach((e) => /^p\d+$/.test(e.id) && calc(e.id.slice(1)));
-function calc(id) { const v = parseInt($('#p' + id).value, 10) || 0; $('#bk' + id).innerHTML = v ? `<div class="r"><span>ราคาที่เสนอ</span><b>${baht(v)}</b></div><div class="r"><span>หักค่าบริการแพลตฟอร์ม 3%</span><b>−${baht(fee(v))}</b></div><div class="r"><b>ยอดที่คุณเก็บจากลูกค้าเอง</b><b>${baht(v - fee(v))}</b></div><div class="m">ลูกค้าจ่ายค่าจองงานให้แพลตฟอร์มผ่านระบบ แล้วจ่ายส่วนที่เหลือให้คุณโดยตรง ลูกค้าจ่ายรวมเท่าราคาที่เสนอ</div>` : '<div class="m">กรอกราคาเพื่อดูยอดที่จะได้รับ</div>'; }
+function calc(id) { const v = parseInt($('#p' + id).value, 10) || 0; $('#bk' + id).innerHTML = v ? `<div class="r"><span>ราคาที่เสนอ</span><b>${baht(v)}</b></div><div class="r"><span>หักค่าบริการแพลตฟอร์ม ${PCT()}%</span><b>−${baht(fee(v))}</b></div><div class="r"><b>ยอดที่คุณเก็บจากลูกค้าเอง</b><b>${baht(v - fee(v))}</b></div><div class="m">ลูกค้าจ่ายค่าจองงานให้แพลตฟอร์มผ่านระบบ แล้วจ่ายส่วนที่เหลือให้คุณโดยตรง ลูกค้าจ่ายรวมเท่าราคาที่เสนอ</div>` : '<div class="m">กรอกราคาเพื่อดูยอดที่จะได้รับ</div>'; }
 const bid = (id) => act(async () => { const r = await api(`/api/jobs/${id}/bid`, { method: 'PUT', json: { vehicle_id: +$('#v' + id).value, amount_total: +$('#p' + id).value } }); toast(`บันทึกราคาแล้ว เก็บจากลูกค้า ${baht(r.you_collect_from_customer)} · แก้ได้อีก ${r.edits_left} ครั้ง`); refresh(); });
 
 // ----- ผู้ขนส่ง: งานที่เสนอ -----
 V.mybids = async () => {
   const bs = await api('/api/my/bids');
   const cards = await Promise.all(bs.map(async (b) => {
-    const res = { won: ['ได้งาน', 'ok'], lost: ['ไม่ได้งาน', 'no'], pending: ['รอผล', ''] }[b.result];
+    const res = { won: ['ได้งาน', 'ok'], lost: ['ไม่ได้งาน', 'no'], pending: ['รอผล', ''], cancelled: ['ลูกค้ายกเลิกงาน', 'no'] }[b.result];
     let x = `<div class="c"><div class="r"><b>${L.cargo[b.cargo_type]} · ${baht(b.amount_total)}</b>${badge(res[0], res[1])}</div><div class="m">${route(b)} · รับของ ${fmt(b.pickup_at)}</div>`;
     if (b.result === 'won' && b.pay_status === 'pending') x += `<div class="m">รอลูกค้าชำระค่าจองงาน ${baht(b.fee_amount)} แล้วที่อยู่และเบอร์ติดต่อจะเปิดให้</div>`;
     if (b.result === 'won' && b.pay_status === 'verifying') x += `<div class="m">ลูกค้าส่งสลิปแล้ว กำลังตรวจสอบ ที่อยู่และเบอร์จะเปิดเมื่อผ่าน</div>`;
     if (b.result === 'won' && ['in_progress', 'done'].includes(b.job_status)) {
       const c = await api(`/api/jobs/${b.job_id}/contact`).catch(() => null);
-      if (c) x += `<div class="c hl"><div class="r"><span>รับของ</span><b>${esc(c.origin || '-')}</b></div><div class="r"><span>ส่งของ</span><b>${esc(c.dest || '-')}</b></div><div class="r"><span>ติดต่อ</span><b>${esc(c.contact_name || '')} ${esc(c.contact_phone || '')}</b></div><div class="r"><span>ราคางาน ${baht(b.amount_total)} หัก 3%</span><b>−${baht(b.fee_amount)}</b></div><div class="r"><b>เก็บจากลูกค้า</b><b class="big">${baht(b.carrier_collect_amount)}</b></div></div>`;
+      if (c) x += `<div class="c hl"><div class="r"><span>รับของ</span><b>${esc(c.origin || '-')}</b></div><div class="r"><span>ส่งของ</span><b>${esc(c.dest || '-')}</b></div><div class="r"><span>ติดต่อ</span><b>${esc(c.contact_name || '')} ${esc(c.contact_phone || '')}</b></div><div class="r"><span>ราคางาน ${baht(b.amount_total)} หัก ${PCT()}%</span><b>−${baht(b.fee_amount)}</b></div><div class="r"><b>เก็บจากลูกค้า</b><b class="big">${baht(b.carrier_collect_amount)}</b></div></div>`;
     }
+    if (b.result === 'won' && ['in_progress', 'done'].includes(b.job_status)) x += `<button class="b2" onclick="DJOB=${b.job_id};show('dnew')">เปิดเรื่องร้องเรียน</button>`;
     if (b.job_status === 'done' && b.result === 'won' && !b.reviewed) x += reviewForm(b.job_id, KT);
     return x + '</div>';
   }));
@@ -276,11 +290,11 @@ V.verify = async () => {
   const lv = { none: 'ยังไม่ยืนยัน', verified: 'ยืนยันแล้ว', premium: 'ยืนยันพิเศษ' }[me.carrier.verify_level];
   return `<div class="c ${me.carrier.verify_level === 'none' ? 'hl' : ''}"><h2>สถานะ: ${lv}</h2><div class="m">ต้องผ่าน บัตร+เซลฟี่+ใบขับขี่ และรถอย่างน้อย 1 คัน (เล่มทะเบียน+รูปรถ) จึงเสนอราคาได้ แอดมินตรวจภายใน 1 วันทำการ</div></div>
   <div class="c"><b>เอกสารส่วนตัว</b>${['id_card', 'selfie', 'license'].map((t) => row(t, null)).join('')}</div>
-  ${vs.map((v) => `<div class="c"><div class="r"><b>${L.veh[v.vehicle_type]} ${L.body[v.body_type]} · ${esc(v.plate_no)}</b>${badge(L.ds[v.verify_status], v.verify_status === 'approved' ? 'ok' : '')}</div><div class="m">บรรทุกสูงสุด ${v.max_load_kg} กก.</div>${['registration', 'vehicle_photo', 'insurance'].map((t) => row(t, v.id)).join('')}</div>`).join('')}
+  ${vs.map((v) => `<div class="c"><div class="r"><b>${L.veh[v.vehicle_type]} ${L.body[v.body_type]} · ${esc(v.plate_no)}</b>${badge(L.ds[v.verify_status], v.verify_status === 'approved' ? 'ok' : '')}</div>${['registration', 'vehicle_photo', 'insurance'].map((t) => row(t, v.id)).join('')}</div>`).join('')}
   <div class="c"><b>เพิ่มรถ</b><label for="vt">ประเภท</label><select id="vt"><option value="pickup">กระบะ</option><option value="truck6">6 ล้อ</option><option value="truck10">10 ล้อ</option></select><label for="vb">ตัวถัง</label><select id="vb"><option value="box">ตู้ทึบ</option><option value="open">คอก</option></select>
-  <label for="vp">ทะเบียน</label><input id="vp"><label for="vw">น้ำหนักบรรทุกสูงสุด (กก.) ตามเล่มทะเบียน</label><input id="vw" inputmode="numeric"><button class="btn" onclick="addVeh()">เพิ่มรถ</button></div>`;
+  <label for="vp">ทะเบียน</label><input id="vp"><button class="btn" onclick="addVeh()">เพิ่มรถ</button></div>`;
 };
-const addVeh = () => act(async () => { await api('/api/vehicles', { json: { vehicle_type: $('#vt').value, body_type: $('#vb').value, plate_no: $('#vp').value, max_load_kg: +$('#vw').value } }); refresh(); });
+const addVeh = () => act(async () => { await api('/api/vehicles', { json: { vehicle_type: $('#vt').value, body_type: $('#vb').value, plate_no: $('#vp').value } }); refresh(); });
 const upload = (t, v, el) => act(async () => {
   const f = el.files[0]; if (!f) return;
   let q = v ? `?vehicle_id=${v}` : ''; if (t === 'license' || t === 'insurance') { const e = prompt('วันหมดอายุ (ปี-เดือน-วัน เช่น 2028-05-31)'); if (e) q += (q ? '&' : '?') + 'expires_at=' + encodeURIComponent(new Date(e).toISOString()); }
@@ -295,7 +309,7 @@ V.pay = async () => {
   const head = `<div class="qbh"><div class="logo"><img src="logo-mark.png" alt="QuickBid"></div><div><b>QuickBid</b><small>ชำระค่าจองงาน</small></div></div>`;
   if (j.pay_status === 'verifying') return `<div class="c" style="padding:0;overflow:hidden">${head}<div style="padding:16px"><h2>ส่งสลิปแล้ว</h2><div class="m">ทีมงานกำลังตรวจสอบยอด ${baht(j.fee_amount)} เมื่อผ่านแล้วระบบจะเปิดช่องทางติดต่อผู้ขนส่งให้ทันที</div><button class="btn" onclick="refresh()">ตรวจสอบสถานะ</button>${back}</div></div>`;
   return `<div class="c" style="padding:0;overflow:hidden">${head}<div style="padding:16px">
-   <div class="m" style="text-align:center">ค่าจองงาน 3% (ยอดที่ต้องชำระ)</div><div class="amt">${baht(j.fee_amount)}</div>
+   <div class="m" style="text-align:center">ค่าจองงาน ${PCT()}% (ยอดที่ต้องชำระ)</div><div class="amt">${baht(j.fee_amount)}</div>
    <div class="m" style="text-align:center">ราคางาน ${baht(j.job_price)} · ส่วนที่เหลือ ${baht(j.carrier_collect_amount)} จ่ายผู้ขนส่งโดยตรง</div>
    <div class="qrbox">${QR.svg(j.qr_payload, { max: 280 })}</div>
    <div class="m" style="text-align:center">สแกนด้วยแอปธนาคารใดก็ได้ที่รองรับพร้อมเพย์ · เหลือเวลา <b id="cd" data-due="${esc(j.due_at)}"></b></div>
@@ -309,11 +323,16 @@ const sendSlip = (pid, el) => act(async () => { const f = el.files[0]; if (!f) r
 
 // ----- แอดมิน -----
 V.admin = async () => {
-  const [s, docs, rf, sl] = await Promise.all([api('/api/admin/summary'), api('/api/admin/pending'), api('/api/admin/refunds'), api('/api/admin/slips')]);
-  return `<h2>ภาพรวม</h2><div class="c"><div class="r"><span>งานเปิดประมูล</span><b>${s.open_jobs}</b></div><div class="r"><span>ค่าจองงานรอชำระ</span><b>${s.unpaid_fees}</b></div><div class="r"><span>สลิปรอตรวจ</span><b>${s.pending_slips}</b></div><div class="r"><span>ค่าจองงานที่รับเดือนนี้</span><b>${baht(s.fees_this_month)}</b></div></div>
-  <h2>สลิปค่าจองงานรอตรวจ (${sl.length})</h2><div class="m">ตรวจ 5 ข้อ: ยอดตรง · ผู้รับเป็นบัญชีพร้อมเพย์ของคุณ · วัน-เวลาหลังลงงาน · สถานะโอนสำเร็จ · เลขอ้างอิงไม่เคยใช้ (ระบบกันซ้ำให้อีกชั้น)</div>${sl.map((p) => `<div class="c"><b>${L.cargo[p.cargo_type]} · ${esc(p.origin_province)} → ${esc(p.dest_province)}</b><div class="m">ลูกค้า ${esc(p.customer)} · ต้องได้รับ ${baht(p.fee_amount)}</div><button class="b2" onclick="viewSlip(${p.id})">ดูสลิป</button><label for="sr${p.id}">เลขอ้างอิงรายการบนสลิป</label><input id="sr${p.id}" placeholder="เช่น 2025...."><button class="b2" onclick="confirmSlip(${p.id},true)">ผ่าน</button><button class="b2" onclick="confirmSlip(${p.id},false)">ไม่ผ่าน</button></div>`).join('') || '<div class="c m">ไม่มี</div>'}
-  <h2>เอกสารรอตรวจ (${docs.length})</h2>${docs.map((d) => `<div class="c"><b>${esc(d.carrier_name)}</b> · ${L.doc[d.doc_type]}${d.plate_no ? ' · ' + esc(d.plate_no) : ''}<div class="m">${d.expires_at ? 'หมดอายุ ' + fmt(d.expires_at) : ''}</div><button class="b2" onclick="viewDoc(${d.id})">ดูไฟล์</button><button class="b2" onclick="reviewDoc(${d.id},true)">ผ่าน</button><button class="b2" onclick="reviewDoc(${d.id},false)">ส่งกลับ</button></div>`).join('') || '<div class="c m">ไม่มี</div>'}
-  <h2>คำขอคืนค่าจอง (${rf.length})</h2>${rf.map((p) => `<div class="c"><b>${L.cargo[p.cargo_type]} · ${esc(p.origin_province)} → ${esc(p.dest_province)}</b><div class="m">ค่าจอง ${baht(p.fee_amount)} · เหตุผล: ${esc(p.refund_reason)}</div><button class="b2" onclick="decide(${p.id},true,false)">คืนเงิน</button><button class="b2" onclick="decide(${p.id},true,true)">คืน + บันทึกไม่มารับงาน</button><button class="b2" onclick="decide(${p.id},false,false)">ปฏิเสธ</button></div>`).join('') || '<div class="c m">ไม่มี</div>'}`;
+  const [s, q] = await Promise.all([api('/api/admin/summary'), api('/api/admin/queue')]);
+  const kindTh = { slip: 'สลิปค่าจอง', doc: 'เอกสารผู้ขนส่ง', refund: 'ขอคืนค่าจอง', dispute: 'ร้องเรียน' };
+  const items = q.map((i) => {
+    const mins = (Date.now() - new Date(i.since)) / 60000, head = `<div class="r">${badge(kindTh[i.kind])}${badge('รอมา ' + waitText(i.since), mins >= 1440 ? 'no' : mins >= 60 ? '' : 'ok')}</div>`;
+    if (i.kind === 'slip') return `<div class="c">${head}<b>${L.cargo[i.cargo_type]} · ${esc(i.origin_province)} → ${esc(i.dest_province)}</b><div class="m">ลูกค้า ${esc(i.customer)} · ต้องได้รับ ${baht(i.fee_amount)}</div><button class="b2" onclick="viewSlip(${i.id})">ดูสลิป</button><label for="sr${i.id}">เลขอ้างอิงรายการบนสลิป</label><input id="sr${i.id}" placeholder="เช่น 2025...."><button class="b2" onclick="confirmSlip(${i.id},true)">ผ่าน</button><button class="b2" onclick="confirmSlip(${i.id},false)">ไม่ผ่าน</button></div>`;
+    if (i.kind === 'doc') return `<div class="c">${head}<b>${esc(i.carrier_name)}</b> · ${L.doc[i.doc_type]}${i.plate_no ? ' · ' + esc(i.plate_no) : ''}<div class="m">${i.expires_at ? 'หมดอายุ ' + fmt(i.expires_at) : ''}</div><button class="b2" onclick="viewDoc(${i.id})">ดูไฟล์</button><button class="b2" onclick="reviewDoc(${i.id},true)">ผ่าน</button><button class="b2" onclick="reviewDoc(${i.id},false)">ส่งกลับ</button></div>`;
+    if (i.kind === 'refund') return `<div class="c">${head}<b>${L.cargo[i.cargo_type]} · ${esc(i.origin_province)} → ${esc(i.dest_province)}</b><div class="m">ค่าจอง ${baht(i.fee_amount)} · เหตุผล: ${esc(i.refund_reason)}</div><button class="b2" onclick="decide(${i.id},true,false)">คืนเงิน</button><button class="b2" onclick="decide(${i.id},true,true)">คืน + บันทึกไม่มารับงาน</button><button class="b2" onclick="decide(${i.id},false,false)">ปฏิเสธ</button></div>`;
+    return `<div class="c">${head}<b>${L.cargo[i.cargo_type]} · ${esc(i.origin_province)} → ${esc(i.dest_province)}</b><div class="m">เรื่อง: ${esc(i.category_th)}</div><button class="b2" onclick="DID=${i.id};show('dispute')">เปิดดูและพิจารณา</button></div>`;
+  }).join('') || '<div class="c m">ไม่มีงานค้าง</div>';
+  return `<h2>คิวงานแอดมิน (${q.length})</h2><div class="c"><div class="r"><span>งานเปิดประมูล</span><b>${s.open_jobs}</b></div><div class="r"><span>ค่าจองงานรอชำระ</span><b>${s.unpaid_fees}</b></div><div class="r"><span>เรื่องร้องเรียนที่ยังไม่ปิด</span><b>${s.open_disputes}</b></div><div class="r"><span>ค่าจองงานที่รับเดือนนี้</span><b>${baht(s.fees_this_month)}</b></div></div><div class="m">เรียงจากที่รอนานที่สุดก่อน · ตรวจสลิป 5 ข้อ: ยอดตรง · ผู้รับเป็นบัญชีของคุณ · วัน-เวลาหลังเลือกผู้ขนส่ง · โอนสำเร็จ · เลขอ้างอิงไม่เคยใช้ และเทียบกับเงินเข้าจริงในแอปธนาคารทุกครั้ง</div>${items}`;
 };
 const viewSlip = (id) => act(async () => { window.open(URL.createObjectURL(await api(`/api/admin/payments/${id}/slip`)), '_blank'); });
 const confirmSlip = (id, approve) => act(async () => { let reason; if (!approve) { reason = prompt('เหตุผลที่ไม่ผ่าน (ลูกค้าจะเห็น)'); if (!reason) return; } await api(`/api/admin/payments/${id}/confirm`, { json: { approve, slip_ref: ($('#sr' + id) || {}).value, reason } }); refresh(); });
@@ -325,12 +344,12 @@ const decide = (id, approve, no_show) => act(async () => { if (!confirm(approve 
 V.ajobs = async () => {
   const jobs = await api('/api/admin/jobs?status=' + AJS);
   const chips = [['open', 'เปิดประมูล'], ['closed', 'รอเลือก'], ['awarded', 'รอชำระ'], ['in_progress', 'กำลังขนส่ง'], ['done', 'เสร็จ'], ['all', 'ทั้งหมด']].map(([k, n]) => `<button class="b2" style="${k === AJS ? 'background:var(--navy);color:var(--navyink)' : ''}" onclick="AJS='${k}';refresh()">${n}</button>`).join('');
-  return `<h2>งานทั้งหมด</h2><div>${chips}</div>` + (jobs.map((j) => `<div class="c"><div class="r"><b>${L.cargo[j.cargo_type]} · ≤${(j.weight_kg_max / 1000).toLocaleString('th-TH')} ตัน</b>${badge(L.st[j.status], j.status === 'done' ? 'ok' : j.status === 'cancelled' ? 'no' : '')}</div><div class="m">${route(j)} · รับของ ${fmt(j.pickup_at)}</div><div class="m">ลูกค้า ${esc(j.customer)} · ผู้เสนอราคา ${j.bid_count} ราย${j.status === 'open' ? ' · ปิด ' + fmt(j.bid_close_at) : ''}</div><button class="b2" onclick="AJID=${j.id};show('ajob')">ดูรายละเอียด</button></div>`).join('') || '<div class="c m">ไม่มีงานในสถานะนี้</div>');
+  return `<h2>งานทั้งหมด</h2><div>${chips}</div>` + (jobs.map((j) => `<div class="c"><div class="r"><b>${L.cargo[j.cargo_type]} · ~${kgText(j.weight_kg_max)}</b>${badge(L.st[j.status], j.status === 'done' ? 'ok' : j.status === 'cancelled' ? 'no' : '')}</div><div class="m">${route(j)} · รับของ ${fmt(j.pickup_at)}</div><div class="m">ลูกค้า ${esc(j.customer)} · ผู้เสนอราคา ${j.bid_count} ราย${j.status === 'open' ? ' · ปิด ' + fmt(j.bid_close_at) : ''}</div><button class="b2" onclick="AJID=${j.id};show('ajob')">ดูรายละเอียด</button></div>`).join('') || '<div class="c m">ไม่มีงานในสถานะนี้</div>');
 };
 V.ajob = async () => {
   const d = await api('/api/admin/jobs/' + AJID), j = d.job, p = d.payment;
   return `<button class="b2" onclick="show('ajobs')">กลับไปรายการ</button><div class="c"><div class="r"><b>งาน #${j.id} · ${L.cargo[j.cargo_type]}</b>${badge(L.st[j.status], j.status === 'done' ? 'ok' : j.status === 'cancelled' ? 'no' : '')}</div>
-  <div class="r"><span>น้ำหนัก</span><b>${j.weight_kg_min / 1000}–${j.weight_kg_max / 1000} ตัน</b></div><div class="r"><span>รับของ</span><b>${fmt(j.pickup_at)}</b></div><div class="r"><span>ปิดประมูล</span><b>${fmt(j.bid_close_at)}</b></div>
+  <div class="r"><span>น้ำหนัก</span><b>~${kgText(j.weight_kg_max)}</b></div><div class="r"><span>รับของ</span><b>${fmt(j.pickup_at)}</b></div><div class="r"><span>ปิดประมูล</span><b>${fmt(j.bid_close_at)}</b></div>
   <div class="r"><span>รถที่รับได้</span><b>${esc((Array.isArray(j.allowed_vehicle_types) ? j.allowed_vehicle_types : JSON.parse(j.allowed_vehicle_types || '[]')).map((v) => L.veh[v]).join(', '))}${j.required_body_type ? ' · ' + L.body[j.required_body_type] : ''}</b></div>${j.cargo_note ? `<div class="m">${esc(j.cargo_note)}</div>` : ''}</div>
   <div class="c"><b>เส้นทาง</b><div class="m">รับ: ${esc(j.origin_province)} ${esc(j.origin_detail || '')}</div><div class="m">ส่ง: ${esc(j.dest_province)} ${esc(j.dest_detail || '')}</div></div>
   <div class="c"><b>ลูกค้า</b><div class="m">${esc(d.customer.display_name)} · ${esc(d.customer.phone || '-')}</div><div class="m">ผู้ติดต่อหน้างาน ${esc(j.contact_name || '-')} ${esc(j.contact_phone || '')}</div></div>
@@ -338,6 +357,67 @@ V.ajob = async () => {
   ${p ? `<div class="c hl"><b>ค่าจองงาน</b><div class="r"><span>สถานะ</span><b>${esc(p.status)}</b></div><div class="r"><span>ค่าจอง</span><b>${baht(p.fee_amount)}</b></div><div class="r"><span>ผู้ขนส่งเก็บเอง</span><b>${baht(p.carrier_collect_amount)}</b></div>${p.slip_ref ? `<div class="r"><span>เลขอ้างอิงสลิป</span><b>${esc(p.slip_ref)}</b></div>` : ''}${p.refund_reason ? `<div class="m">ขอคืน: ${esc(p.refund_reason)}</div>` : ''}</div>` : ''}
   <div class="m">การเปิดดูรายละเอียดงานนี้ถูกบันทึกในระบบ (audit log) เพราะมีข้อมูลที่อยู่และราคาประมูลที่ปกติเห็นได้เฉพาะลูกค้า</div>`;
 };
+// ----- ลูกค้า: ยกเลิกงาน / เปิดประมูลใหม่ -----
+const cancelJob = (id) => act(async () => { if (!confirm('ยกเลิกงานนี้? งานจะหายจากตลาด และผู้ขนส่งที่เสนอราคาไว้จะได้รับแจ้ง')) return; await api(`/api/jobs/${id}/cancel`, { method: 'POST' }); toast('ยกเลิกงานแล้ว'); refresh(); });
+const reopen = (id) => act(async () => { await api(`/api/jobs/${id}/reopen`, { json: { hours: +$('#rh' + id).value } }); toast('เปิดประมูลแล้ว ผู้ขนส่งได้รับแจ้ง'); refresh(); });
+
+// ----- เรื่องร้องเรียน (ลูกค้า / ผู้ขนส่ง / แอดมิน) -----
+let DJOB, DID;
+const DCATS = { customer: { no_show: 'ผู้ขนส่งไม่มารับงาน', damaged: 'ของเสียหายหรือไม่ครบ', mismatch: 'รถหรือน้ำหนักไม่ตรงที่เสนอ', extra_charge: 'ผู้ขนส่งเรียกเงินเพิ่มหรือเปลี่ยนราคา', other: 'อื่นๆ' }, carrier: { unpaid: 'ลูกค้าไม่จ่ายส่วนที่เหลือ', info_mismatch: 'ข้อมูลงานไม่ตรง (น้ำหนัก สถานที่)', no_access: 'ลูกค้าไม่อยู่รับหรือส่งของ', other: 'อื่นๆ' } };
+const DROLE = { customer: 'ลูกค้า', carrier: 'ผู้ขนส่ง', admin: 'ทีมงาน' };
+V.dnew = async () => `<div class="c"><h2>เปิดเรื่องร้องเรียน</h2><label for="dc">เรื่อง</label><select id="dc">${Object.entries(DCATS[ME.user.role]).map(([k, v]) => `<option value="${k}">${v}</option>`).join('')}</select><label for="dd">รายละเอียด (อย่างน้อย 5 ตัวอักษร)</label><textarea id="dd" rows="4"></textarea><div class="m">หลังเปิดเรื่อง แนบรูปหลักฐานและพิมพ์ข้อความเพิ่มได้ ทีมงานจะตรวจสอบและแจ้งผลทางแอปและ LINE อีกฝ่ายจะได้รับแจ้งเพื่อชี้แจง</div><button class="btn" onclick="openDispute()">ส่งเรื่อง</button><button class="b2" onclick="show(ME.user.role === 'customer' ? 'jobs' : 'mybids')">ยกเลิก</button></div>`;
+const openDispute = () => act(async () => { const r = await api('/api/disputes', { json: { job_id: DJOB, category: $('#dc').value, description: $('#dd').value } }); DID = r.id; show('dispute'); });
+V.dispute = async () => {
+  const r = await api('/api/disputes/' + DID), d = r.dispute, admin = ME.user.role === 'admin', open = d.status !== 'resolved';
+  const stTh = { open: 'รอทีมงานตรวจสอบ', need_info: 'ทีมงานขอข้อมูลเพิ่ม', resolved: 'พิจารณาแล้ว' }[d.status];
+  return `<button class="b2" onclick="show('${admin ? 'admin' : 'help'}')">กลับ</button><div class="c"><div class="r"><b>${L.cargo[d.cargo_type]} · ${esc(d.origin_province)} → ${esc(d.dest_province)}</b>${badge(stTh, d.status === 'resolved' ? 'ok' : '')}</div><div class="m">เรื่อง: ${esc(d.category_th)} · เปิดเมื่อ ${fmt(ts(d.created_at))}</div><div style="margin-top:6px;white-space:pre-wrap">${esc(d.description)}</div>${r.parties ? `<div class="m" style="margin-top:6px">ผู้ร้องเรียน ${esc(r.parties.opener.display_name)} (${DROLE[r.parties.opener.role]} ${esc(r.parties.opener.phone || '')}) · อีกฝ่าย ${esc(r.parties.other.display_name)} (${DROLE[r.parties.other.role]} ${esc(r.parties.other.phone || '')})</div>` : ''}${!open ? `<div class="c hl"><b>ผลพิจารณา: ${esc(d.outcome_th)}</b><div class="m">${esc(d.resolution_note)}</div></div>` : ''}</div>
+  <div class="c"><b>หลักฐาน (${r.files.length})</b><div>${r.files.map((f) => `<img data-src="/api/disputes/${d.id}/files/${f.id}" class="vph" style="max-height:110px;width:auto;display:inline-block;margin-right:6px" alt="หลักฐานจาก${DROLE[f.uploader_role]}" onclick="if(this.src)window.open(this.src)">`).join('') || '<div class="m">ยังไม่มีรูป</div>'}</div>${open && !admin ? `<label class="b2" style="display:inline-block;margin-top:8px">แนบรูปหลักฐาน<input type="file" accept="image/*" style="display:none" onchange="sendEvidence(this)"></label>` : ''}</div>
+  <div class="c"><b>ข้อความ</b>${r.messages.map((m) => `<div class="c ${m.mine ? 'hl' : ''}" style="margin:8px 0"><div class="m">${DROLE[m.author_role]}${m.kind === 'request' ? ' · ขอข้อมูลเพิ่ม' : m.kind === 'decision' ? ' · ผลพิจารณา' : ''} · ${fmt(ts(m.created_at))}</div><div style="white-space:pre-wrap">${esc(m.body)}</div></div>`).join('') || '<div class="m">ยังไม่มีข้อความ</div>'}${open ? `<label for="dm">พิมพ์ข้อความ</label><textarea id="dm" rows="3"></textarea><button class="btn" onclick="sendDMsg()">ส่งข้อความ</button>` : ''}</div>
+  ${admin && open ? `<div class="c hl"><b>การพิจารณาของแอดมิน</b><label for="an">บันทึกหรือคำตัดสิน (ทั้งสองฝ่ายเห็น)</label><textarea id="an" rows="3"></textarea>${d.category === 'no_show' ? '<div class="row" style="margin-top:8px"><input type="checkbox" id="ans"><label for="ans" class="m" style="margin:0">บันทึกว่าผู้ขนส่งไม่มารับงาน (นับเพิ่ม 1 ครั้ง)</label></div>' : ''}<button class="b2" onclick="decideD(\'need_info\')">ขอข้อมูลเพิ่ม</button><button class="b2" onclick="decideD(\'resolve\',\'upheld\')">ตัดสิน: ฟังขึ้น</button><button class="b2" onclick="decideD(\'resolve\',\'partial\')">ฟังขึ้นบางส่วน</button><button class="b2" onclick="decideD(\'resolve\',\'rejected\')">ไม่ฟังขึ้น</button></div>` : ''}`;
+};
+V.after_dispute = hydrate; V.after_jobs = hydrate;
+const sendDMsg = () => act(async () => { await api(`/api/disputes/${DID}/messages`, { json: { body: $('#dm').value } }); refresh(); });
+const sendEvidence = (el) => act(async () => { const f = el.files[0]; if (!f) return; await api(`/api/disputes/${DID}/files`, { raw: f, type: f.type }); toast('แนบรูปแล้ว'); refresh(); });
+const decideD = (action, outcome) => act(async () => { if (action === 'resolve' && !confirm('ยืนยันการตัดสิน? หลังตัดสินจะปิดเรื่องและแจ้งทั้งสองฝ่าย')) return; await api(`/api/admin/disputes/${DID}/decide`, { json: { action, outcome, note: $('#an').value, no_show: !!($('#ans') && $('#ans').checked) } }); toast('บันทึกแล้ว'); refresh(); });
+const disputeList = (ds) => `<div class="c"><h2>เรื่องร้องเรียนของฉัน</h2>${ds.map((d) => `<div class="r" style="border-top:1px solid var(--line);padding:8px 0"><span><b>${L.cargo[d.cargo_type]} · ${esc(d.origin_province)} → ${esc(d.dest_province)}</b><div class="m">${esc(d.category_th)} · ${d.side === 'opener' ? 'ฉันเป็นผู้เปิดเรื่อง' : 'ถูกร้องเรียน'}</div></span><span>${badge({ open: 'รอตรวจ', need_info: 'ขอข้อมูล', resolved: 'ปิดแล้ว' }[d.status], d.status === 'resolved' ? 'ok' : '')}<br><button class="b2" style="margin:6px 0 0" onclick="DID=${d.id};show('dispute')">เปิดดู</button></span></div>`).join('') || '<div class="m">ยังไม่มีเรื่องร้องเรียน เปิดได้จากหน้างานที่กำลังขนส่งหรือเสร็จแล้ว</div>'}</div>`;
+
+// ----- แอดมิน: สถิติ -----
+let STD = 7;
+V.stats = async () => {
+  const d = await api('/api/admin/stats?days=' + STD), T = d.totals, R = d.rates, pc = (v) => (v == null ? '-' : v + '%');
+  const card = (t, v, sub) => `<div class="c" style="margin:6px 0"><div class="m">${t}</div><div class="big">${v}</div><div class="m">${sub || ''}</div></div>`;
+  const maxJ = Math.max(1, ...d.by_day.map((x) => x.jobs));
+  const fun = [['ลงงาน', T.jobs, T.jobs], ['มีคนเสนอราคา', T.with_bids, T.jobs], ['เลือกผู้ชนะ', T.awarded, T.jobs], ['ลูกค้าจ่ายค่าจอง', T.fee_paid, T.jobs], ['จบงาน', T.done, T.jobs]];
+  return `<h2>สถิติ</h2><div>${[7, 30, 90].map((n) => `<button class="b2" style="${n === STD ? 'background:var(--navy);color:var(--navyink)' : ''}" onclick="STD=${n};refresh()">${n} วัน</button>`).join('')}</div>
+  ${card('งานที่ลงใหม่', T.jobs, 'ยกเลิก ' + T.cancelled + ' งาน')}${card('สัดส่วนงานที่มีคนประมูล', pc(R.bid_rate), T.with_bids + ' จาก ' + T.jobs + ' งาน · เฉลี่ย ' + (d.avg_bids ?? '-') + ' ราย/งาน')}${card('เลือกผู้ชนะ (จากงานที่มีคนประมูล)', pc(R.award_rate), T.awarded + ' จาก ' + T.with_bids)}${card('ลูกค้าจ่ายค่าจอง (จากที่เลือกผู้ชนะ)', pc(R.fee_paid_rate), T.fee_paid + ' จาก ' + T.awarded)}${card('จบงาน (จากที่จ่ายค่าจอง)', pc(R.done_rate), T.done + ' จาก ' + T.fee_paid)}${card('ค่าจองงานที่ได้รับ', baht(d.fees_total))}${card('เปิดประมูลอยู่แต่ยังไม่มีคนเสนอราคา', d.open_no_bids, 'งานเหล่านี้อาจต้องการความช่วยเหลือ')}
+  <div class="c"><b>ขั้นตอนของงาน (ภายใน ${d.days} วัน)</b>${fun.map(([n, v, tot]) => `<div class="m" style="margin-top:8px">${n} · ${v}</div><div class="bar" style="width:${tot ? Math.round((v / tot) * 100) : 0}%"></div>`).join('')}</div>
+  <div class="c"><b>รายวัน (งานที่ลง / ที่มีคนประมูล)</b>${d.by_day.map((x) => `<div class="m" style="margin-top:8px">${x.day} · ${x.jobs} / ${x.with_bids}</div><div class="bar" style="width:${Math.round((x.jobs / maxJ) * 100)}%"></div><div class="bar a" style="width:${Math.round((x.with_bids / maxJ) * 100)}%;margin-top:3px"></div>`).join('') || '<div class="m">ยังไม่มีข้อมูล</div>'}</div>`;
+};
+
+// ----- แอดมิน: จัดการผู้ใช้ -----
+let UQ = '', UR = '', US = '';
+V.users = async () => {
+  const us = await api(`/api/admin/users?q=${encodeURIComponent(UQ)}&role=${UR}&status=${US}`);
+  const opt = (v, cur, t) => `<option value="${v}" ${v === cur ? 'selected' : ''}>${t}</option>`, stTh = { active: 'ใช้งานปกติ', suspended: 'ระงับ', banned: 'แบน' };
+  return `<h2>ผู้ใช้</h2><div class="c"><label for="uq">ค้นหา (ชื่อ เบอร์ หรือเลข id)</label><input id="uq" value="${esc(UQ)}"><div class="row" style="margin-top:8px"><select id="ur" aria-label="บทบาท">${opt('', UR, 'ทุกบทบาท')}${opt('customer', UR, 'ลูกค้า')}${opt('carrier', UR, 'ผู้ขนส่ง')}${opt('admin', UR, 'แอดมิน')}</select><select id="us" aria-label="สถานะ">${opt('', US, 'ทุกสถานะ')}${opt('active', US, 'ปกติ')}${opt('suspended', US, 'ระงับ')}${opt('banned', US, 'แบน')}</select></div><button class="b2" onclick="searchUsers()">ค้นหา</button></div>
+  <div class="m">แสดงสูงสุด 50 รายการล่าสุด</div>` + (us.map((u) => `<div class="c"><div class="r"><b>${esc(u.display_name)} <span class="m">#${u.id}</span></b>${badge(stTh[u.status] || u.status, u.status === 'active' ? 'ok' : u.status === 'banned' ? 'no' : '')}</div><div class="m">${DROLE[u.role]} · ${esc(u.phone || '-')}${u.role === 'carrier' ? ' · ยืนยัน: ' + ({ none: 'ยังไม่ผ่าน', verified: 'ผ่านแล้ว', premium: 'ผ่านพิเศษ' }[u.verify_level] || '-') : ''}</div>${u.status_note ? `<div class="m">เหตุผล: ${esc(u.status_note)}</div>` : ''}${u.id === ME.user.id ? '<div class="m">บัญชีของคุณ</div>' : `<div class="row" style="margin-top:8px"><select id="ro${u.id}" aria-label="บทบาทใหม่" style="flex:1">${opt('customer', u.role, 'ลูกค้า')}${opt('carrier', u.role, 'ผู้ขนส่ง')}${opt('admin', u.role, 'แอดมิน')}</select><button class="b2" style="margin:0" onclick="changeRole(${u.id})">เปลี่ยนบทบาท</button></div>${u.status === 'active' ? `<button class="b2" onclick="setStatus(${u.id},'suspended')">ระงับ</button><button class="b2" onclick="setStatus(${u.id},'banned')">แบน</button>` : `<button class="b2" onclick="setStatus(${u.id},'active')">คืนสถานะปกติ</button>`}`}</div>`).join('') || '<div class="c m">ไม่พบผู้ใช้</div>');
+};
+const searchUsers = () => { UQ = $('#uq').value.trim(); UR = $('#ur').value; US = $('#us').value; refresh(); };
+const changeRole = (id) => act(async () => { if (!confirm('เปลี่ยนบทบาทผู้ใช้นี้? เปลี่ยนได้เมื่อผู้ใช้ไม่มีงานหรือราคาที่เสนอค้างอยู่')) return; await api(`/api/admin/users/${id}/role`, { json: { role: $('#ro' + id).value } }); toast('เปลี่ยนบทบาทแล้ว'); refresh(); });
+const setStatus = (id, status) => act(async () => { let note = ''; if (status !== 'active') { note = prompt(status === 'banned' ? 'เหตุผลที่แบน (บันทึกในระบบ)' : 'เหตุผลที่ระงับ (บันทึกในระบบ)'); if (!note) return; } await api(`/api/admin/users/${id}/status`, { json: { status, note } }); toast('บันทึกแล้ว'); refresh(); });
+
+// ----- แอดมิน: ตั้งค่าระบบ -----
+V.settings = async () => {
+  const d = await api('/api/admin/settings');
+  return `<h2>ตั้งค่าระบบ</h2><div class="c"><label for="sf">อัตราค่าจองงาน (%)</label><input id="sf" inputmode="decimal" value="${d.fee_percent}"><label for="sm">ค่าจองขั้นต่ำ (บาท)</label><input id="sm" inputmode="numeric" value="${d.min_fee}"><label for="sp">เวลาที่ลูกค้าต้องชำระ (นาที)</label><input id="sp" inputmode="numeric" value="${d.pay_window_min}"><div class="m">ใช้กับการเลือกผู้ชนะหลังบันทึกเท่านั้น รายการที่รอชำระอยู่แล้วใช้ค่าเดิม ค่าจองคิดตามอัตราแต่ไม่ต่ำกว่าค่าขั้นต่ำและไม่เกินราคางาน หน้าแอปจะแสดงอัตราใหม่เมื่อผู้ใช้เปิดแอปใหม่</div></div>
+  <h2>ข้อความแจ้งเตือน</h2><div class="m">ใส่ {ชื่อตัวแปร} แทนข้อมูลจริง เช่น {label} คือประเภทสินค้ากับเส้นทาง ล้างช่องให้ว่างเพื่อกลับไปใช้ข้อความเดิม</div>` + ['ผู้ขนส่ง', 'ลูกค้า', 'แอดมิน', 'ทั้งสองฝ่าย', 'ผู้ใช้'].map((g) => { const ms = d.messages.filter((m) => m.group === g); return ms.length ? `<details class="c"><summary><b>ข้อความถึง${g}</b> (${ms.length})</summary>${ms.map((m) => `<label for="mg_${m.key}">${m.custom ? badge('แก้ไขแล้ว') + ' ' : ''}${m.key}</label><textarea id="mg_${m.key}" rows="3" data-def="${esc(m.default)}">${esc(m.text)}</textarea><div class="m">ตัวแปร: ${m.vars.length ? m.vars.map((v) => '{' + v + '}').join(' ') : 'ไม่มี'}</div>`).join('')}</details>` : ''; }).join('') + `<button class="btn" onclick="saveSettings()">บันทึกการตั้งค่า</button>`;
+};
+const saveSettings = () => act(async () => {
+  const messages = {}; document.querySelectorAll('textarea[data-def]').forEach((t) => { const v = t.value.trim(); messages[t.id.slice(3)] = v && v !== t.dataset.def ? v : null; });
+  await api('/api/admin/settings', { json: { fee_percent: +$('#sf').value, min_fee: +$('#sm').value, pay_window_min: +$('#sp').value, messages } });
+  const c = await api('/api/config'); CONF = { ...CONF, ...c }; toast('บันทึกแล้ว'); refresh();
+});
+
 // ----- แจ้งเตือนในแอป -----
 V.noti = async () => {
   const r = await api('/api/notifications');
@@ -357,8 +437,8 @@ const installCard = () => {
   return `<div class="c"><h2>ติดตั้งแอปบนมือถือ</h2>${body}<div class="m" style="margin-top:8px">ต้องเข้าสู่ระบบด้วย LINE ทุกครั้ง และข้อความแจ้งเตือนจะส่งทาง LINE ให้เพิ่ม LINE Official Account ของ QuickBid เป็นเพื่อนไว้ ส่วนในแอปดูแจ้งเตือนได้ที่แท็บ แจ้งเตือน</div></div>`;
 };
 const installApp = async () => { if (!DEFER) return; DEFER.prompt(); await DEFER.userChoice; DEFER = null; refresh(); };
-V.help = async () => installCard() + `<div class="c"><h2>ติดต่อเรา</h2><div class="r"><span>LINE Official</span><b>[@107burfr]</b></div><div class="r"><span>โทร</span><b>[097-935-5261]</b></div><div class="r"><span>เวลาทำการ</span><b>[จ.-ศ. 09:00 น.-17:00 น.]</b></div><div class="m">แจ้งปัญหางาน เช่น ผู้ขนส่งไม่มารับงาน น้ำหนักไม่ตรง หรือไม่ได้รับเงินจากลูกค้า พร้อมรูปหลักฐาน</div></div>
- <div class="c"><h2>ค่าจองงาน 3%</h2><div class="m">ค่าจองงานคือค่าบริการแพลตฟอร์มที่ลูกค้าชำระตอนเลือกผู้ขนส่ง (พร้อมเพย์ QR เท่านั้น ไม่รับบัตรเครดิต) แล้วส่งสลิปให้ทีมงานตรวจสอบ และเป็นส่วนหนึ่งของราคารวมที่ตกลง ส่วนที่เหลือลูกค้าจ่ายให้ผู้ขนส่งโดยตรง</div></div>
- <div class="c"><h2>เงื่อนไขการคืนค่าจองงาน</h2><b>คืนเต็มจำนวน</b><div class="m">ผู้ขนส่งไม่มารับงานตามนัดหรือยกเลิก · รถไม่ตรงกับที่เสนอ · ชำระซ้ำหรือระบบผิดพลาด</div><b>พิจารณาเป็นรายกรณี</b><div class="m">ลูกค้ายกเลิกก่อนเวลารับของนานพอ [24ชั่วโมง] ชม. · ข้อมูลงานจริงต่างจากที่ลงไว้มาก</div><b>ไม่คืน</b><div class="m">ลูกค้ายกเลิกกระชั้นชิด · ไม่มีผู้รับ-ส่งตามนัดหรือให้ข้อมูลไม่ถูกต้อง · งานสำเร็จแล้ว</div><div class="m" style="margin-top:8px">ขั้นตอน: กดขอคืนในหน้างาน → ทีมงานตรวจสอบภายใน [3 วันทำการ] วัน → คืนเข้าพร้อมเพย์ภายใน [7] วัน · ไม่รวมความเสียหายของสินค้า ซึ่งตกลงกับผู้ขนส่งโดยตรง</div></div>`;
+V.help = async () => { const ds = await api('/api/disputes').catch(() => []); return installCard() + (ME.user.role === 'admin' ? '' : disputeList(ds)) + `<div class="c"><h2>ติดต่อเรา</h2><div class="r"><span>LINE Official</span><b>[LINE OA ของคุณ]</b></div><div class="r"><span>โทร</span><b>[เบอร์ศูนย์]</b></div><div class="r"><span>เวลาทำการ</span><b>[วัน-เวลาทำการ]</b></div><div class="m">แจ้งปัญหางาน เช่น ผู้ขนส่งไม่มารับงาน น้ำหนักไม่ตรง หรือไม่ได้รับเงินจากลูกค้า พร้อมรูปหลักฐาน</div></div>
+ <div class="c"><h2>ค่าจองงาน ${PCT()}%</h2><div class="m">ค่าจองงานคือค่าบริการแพลตฟอร์มที่ลูกค้าชำระตอนเลือกผู้ขนส่ง (พร้อมเพย์ QR เท่านั้น ไม่รับบัตรเครดิต) แล้วส่งสลิปให้ทีมงานตรวจสอบ และเป็นส่วนหนึ่งของราคารวมที่ตกลง ส่วนที่เหลือลูกค้าจ่ายให้ผู้ขนส่งโดยตรง</div></div>
+ <div class="c"><h2>เงื่อนไขการคืนค่าจองงาน</h2><b>คืนเต็มจำนวน</b><div class="m">ผู้ขนส่งไม่มารับงานตามนัดหรือยกเลิก · รถไม่ตรงกับที่เสนอ · ชำระซ้ำหรือระบบผิดพลาด</div><b>พิจารณาเป็นรายกรณี</b><div class="m">ลูกค้ายกเลิกก่อนเวลารับของนานพอ [กำหนดชั่วโมง] ชม. · ข้อมูลงานจริงต่างจากที่ลงไว้มาก</div><b>ไม่คืน</b><div class="m">ลูกค้ายกเลิกกระชั้นชิด · ไม่มีผู้รับ-ส่งตามนัดหรือให้ข้อมูลไม่ถูกต้อง · งานสำเร็จแล้ว</div><div class="m" style="margin-top:8px">ขั้นตอน: กดขอคืนในหน้างาน → ทีมงานตรวจสอบภายใน [กำหนดวันทำการ] วัน → คืนเข้าพร้อมเพย์ภายใน [กำหนดวัน] วัน · ไม่รวมความเสียหายของสินค้า ซึ่งตกลงกับผู้ขนส่งโดยตรง</div></div><div class="c"><h2>ข้อควรรู้สำหรับผู้ขนส่ง</h2><div class="m">⚠ ${OVERLOAD}</div></div>`; };
 boot();
 </script></body></html>
